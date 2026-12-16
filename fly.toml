@@ -1,0 +1,15 @@
+app = "matitransitsystem"
+primary_region = "sin"
+
+[env]
+  HOST = "0.0.0.0"
+  PORT = "8080"
+  DB_FILE = "/data/mati.db"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+
+[mounts]
+  source = "data"
+  destination = "/data"
