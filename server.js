@@ -5,6 +5,7 @@ const { DatabaseSync } = require('node:sqlite');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const { DRIVER_FARE_MATRIX } = require('./public/driver-fares.js');
 
 const { PORT = 3000, JWT_SECRET, ADMIN_INVITE_CODE, DB_FILE = 'mati.db', HOST = '127.0.0.1', STAFF_ACCESS_KEY = '', STAFF_ALLOWED_IPS = '' } = process.env;
 if (!JWT_SECRET || !ADMIN_INVITE_CODE) { console.error('Missing JWT_SECRET or ADMIN_INVITE_CODE. Copy .env.example to .env and fill it in.'); process.exit(1); }
@@ -12,13 +13,63 @@ if (!JWT_SECRET || !ADMIN_INVITE_CODE) { console.error('Missing JWT_SECRET or AD
 const db = new DatabaseSync(DB_FILE);
 db.exec('PRAGMA journal_mode=WAL;PRAGMA foreign_keys=ON;');
 db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+const ensureColumn = (table, column, definition) => {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some(x => x.name === column))
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+};
+ensureColumn('transportassoc', 'service_areas', "TEXT NOT NULL DEFAULT '[]'");
+ensureColumn('driver', 'driver_available', 'INTEGER NOT NULL DEFAULT 0 CHECK (driver_available IN (0, 1))');
+ensureColumn('driver', 'driver_profile_photo', 'TEXT');
+ensureColumn('commuter', 'commuter_phone', 'TEXT');
+ensureColumn('notification', 'notification_type', 'TEXT');
+ensureColumn('notification', 'notification_request_id', 'INTEGER');
+const rideRequestColumns = db.prepare('PRAGMA table_info(ride_request)').all().map(column => column.name);
+const legacyLocationColumns = ['request_pickup_lat', 'request_pickup_lng', 'request_location_shared_at']
+  .filter(column => rideRequestColumns.includes(column));
+if (legacyLocationColumns.length) {
+  db.exec(`UPDATE ride_request SET ${legacyLocationColumns.map(column => `${column}=NULL`).join(',')}`);
+}
+
+const seedOrdinanceRoutes = () => {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if (!db.prepare('SELECT 1 FROM route LIMIT 1').get()) {
+      const insertRoute = db.prepare(`INSERT INTO route
+        (route_name,route_origin,route_destination,route_description,route_status)
+        VALUES(?,?,?,?, 'active')`);
+      DRIVER_FARE_MATRIX.forEach(origin => {
+        origin.destinations.forEach((destination, index) => {
+          const firstStop = destination[0].split(',')[0].trim();
+          const routeName = `${origin.label} - ${firstStop}`;
+          const description = `${origin.ordinance}, destination category ${index + 1}. Fare rates remain in the official fare matrix.`;
+          insertRoute.run(routeName, origin.label, destination[0], description);
+        });
+      });
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+};
+seedOrdinanceRoutes();
 
 const app = express();
 app.use('/api/vehicles', express.json({ limit: '12mb' }));
+app.use('/api/driver/profile-photo', express.json({ limit: '600kb' }));
 app.use(express.json({ limit: '200kb' }));
 
 /* ============================ helpers ============================ */
 const clean = (s, n = 120) => String(s ?? '').trim().slice(0, n);
+const serviceAreas = value => {
+  const entries = Array.isArray(value) ? value : String(value ?? '').split(/[\n,]+/);
+  return [...new Set(entries.map(x => clean(x, 80)).filter(Boolean))].slice(0, 40);
+};
+const associationAreas = value => {
+  const parsed = JSON.parse(value || '[]');
+  if (!Array.isArray(parsed) || parsed.some(x => typeof x !== 'string')) throw new Error('Invalid association service areas.');
+  return parsed;
+};
 const hits = new Map(), fails = new Map();
 const limit = (q, r, next) => { const now = Date.now(), h = (hits.get(q.ip) || []).filter(t => now - t < 9e5); if (h.length >= 60) return r.status(429).json({ error: 'Too many attempts. Try again later.' }); h.push(now); hits.set(q.ip, h); next(); };
 const wrap = f => (q, r) => { try { f(q, r); } catch (e) { console.error(e); r.status(500).json({ error: 'Server error' }); } };
@@ -39,7 +90,7 @@ const commuterOf = uid => db.prepare('SELECT * FROM commuter WHERE commuter_user
 const pub = u => {
   const role = roleOf(u.user_id);
   const out = { id: u.user_id, role, name: u.user_name, email: u.user_email, status: u.account_status, created: u.created_at };
-  if (role === 'commuter') { const c = commuterOf(u.user_id); Object.assign(out, { commuter_id: c.commuter_id, first: c.commuter_firstname, last: c.commuter_lastname, address: c.commuter_address }); }
+  if (role === 'commuter') { const c = commuterOf(u.user_id); Object.assign(out, { commuter_id: c.commuter_id, first: c.commuter_firstname, last: c.commuter_lastname, address: c.commuter_address, phone: c.commuter_phone }); }
   if (role === 'admin') { out.admin_name = db.prepare('SELECT admin_name FROM admin WHERE user_id=?').get(u.user_id).admin_name; }
   if (role === 'driver') { const d = driverOf(u.user_id), o = operatorOf(u.user_id) || {}; Object.assign(out, { driver_id: d.driver_id, operator_id: d.driver_operator_id, licence: d.driver_licence_number, licence_expiry: d.driver_licence_expiration, phone: o.operator_contact, address: o.operator_address, operator_name: o.operator_name, is_driver: true }); }
   if (role === 'operator') { const o = operatorOf(u.user_id); Object.assign(out, { operator_id: o.operator_id, phone: o.operator_contact, address: o.operator_address, operator_name: o.operator_name, assoc_id: o.operator_assoc_id, operator_status: o.registration_status }); }
@@ -73,7 +124,10 @@ const staffGate = (q, r, next) => {
 };
 const adminOnly = (q, r, next) => (q.body && q.body.role === 'admin') ? staffGate(q, r, next) : next();
 
-const notify = (userId, title, message) => db.prepare('INSERT INTO notification(notif_user_id,notification_title,notification_message) VALUES(?,?,?)').run(userId, clean(title, 120), clean(message, 500));
+const notify = (userId, title, message, metadata = {}) => db.prepare(`INSERT INTO notification
+  (notif_user_id,notification_title,notification_message,notification_type,notification_request_id)
+  VALUES(?,?,?,?,?)`).run(userId, clean(title, 120), clean(message, 500),
+  metadata.type || null, metadata.requestId || null);
 const tariffFor = (routeId, vtype) => db.prepare(`SELECT * FROM tariff WHERE tariff_route_id=? AND vehicle_type=? AND tariff_status='active'
   AND effective_date<=date('now') AND (expiration_date IS NULL OR expiration_date>=date('now'))
   ORDER BY effective_date DESC, tariff_id DESC LIMIT 1`).get(routeId, vtype);
@@ -112,7 +166,7 @@ app.post('/api/register', limit, adminOnly, wrap((q, r) => {
   try {
     const uid = Number(db.prepare('INSERT INTO user(user_name,user_password,user_email) VALUES(?,?,?)').run(name, bcrypt.hashSync(pw, 10), email).lastInsertRowid);
     if (role === 'commuter') {
-      db.prepare('INSERT INTO commuter(commuter_user_id,commuter_firstname,commuter_lastname,commuter_address) VALUES(?,?,?,?)').run(uid, first || name, last, address || null);
+      db.prepare('INSERT INTO commuter(commuter_user_id,commuter_firstname,commuter_lastname,commuter_address,commuter_phone) VALUES(?,?,?,?,?)').run(uid, first || name, last, address || null, phone || null);
     } else if (isAdmin) {
       db.prepare('INSERT INTO admin(user_id,admin_name) VALUES(?,?)').run(uid, name);
     } else if (role === 'operator') {
@@ -132,6 +186,7 @@ app.post('/api/register', limit, adminOnly, wrap((q, r) => {
 
 app.post('/api/login', limit, adminOnly, wrap((q, r) => {
   let role = String(q.body.role || '').toLowerCase();
+  const clientLogin = role === 'client';
   if (role === 'client') role = 'commuter';
   const id = clean(q.body.id, 120).toLowerCase();
   const u = db.prepare('SELECT * FROM user WHERE user_email=?').get(id);
@@ -140,12 +195,35 @@ app.post('/api/login', limit, adminOnly, wrap((q, r) => {
   if (fl.n >= 5 && recent) return r.status(429).json({ error: 'Too many failed attempts. Try again in 15 minutes.' });
   if (!u || !bcrypt.compareSync(String(q.body.password || ''), u.user_password)) { fails.set(k, { n: (recent ? fl.n : 0) + 1, t: Date.now() }); return r.status(401).json({ error: 'Incorrect email or password.' }); }
   if (u.account_status !== 'active') return r.status(403).json({ error: 'This account is suspended.' });
-  if (role && roleOf(u.user_id) !== role) return r.status(401).json({ error: 'This account is not registered as ' + role + '.' });
+  const accountRole = roleOf(u.user_id);
+  if (clientLogin && accountRole === 'admin') {
+    let allowed = false;
+    staffGate(q, r, () => { allowed = true; });
+    if (!allowed) return;
+  } else if (clientLogin && accountRole !== 'commuter') {
+    return r.status(401).json({ error: 'This account is not registered as a client or administrator.' });
+  } else if (role && accountRole !== role) {
+    return r.status(401).json({ error: 'This account is not registered as ' + role + '.' });
+  }
 
   fails.delete(k);
-  r.json({ token: jwt.sign({ id: u.user_id }, JWT_SECRET, { expiresIn: role === 'admin' ? '8h' : '7d' }), user: pub(u) });
+  r.json({ token: jwt.sign({ id: u.user_id }, JWT_SECRET, { expiresIn: accountRole === 'admin' ? '8h' : '7d' }), user: pub(u) });
 }));
 app.get('/api/me', auth(), (q, r) => r.json({ user: pub(q.user) }));
+app.patch('/api/profile/contact', auth(['commuter', 'driver']), wrap((q, r) => {
+  const phone = clean(q.body && q.body.phone, 40).replace(/\s/g, '');
+  if (phone && !/^\+?[0-9().-]{7,20}$/.test(phone))
+    return r.status(400).json({ error: 'Enter a valid contact number or leave it blank.' });
+  if (roleOf(q.user.user_id) === 'commuter') {
+    const result = db.prepare('UPDATE commuter SET commuter_phone=? WHERE commuter_user_id=?').run(phone || null, q.user.user_id);
+    if (!result.changes) return r.status(404).json({ error: 'Commuter profile not found.' });
+  } else {
+    const operator = operatorOf(q.user.user_id);
+    if (!operator) return r.status(404).json({ error: 'Driver contact profile not found.' });
+    db.prepare('UPDATE operator SET operator_contact=? WHERE operator_id=?').run(phone || null, operator.operator_id);
+  }
+  r.json({ phone: phone || null });
+}));
 
 /* ============================ notifications ============================ */
 app.get('/api/notifications', auth(), wrap((q, r) => r.json(db.prepare('SELECT * FROM notification WHERE notif_user_id=? ORDER BY date_sent DESC, notification_id DESC LIMIT 50').all(q.user.user_id))));
@@ -155,6 +233,173 @@ app.post('/api/notifications/read-all', auth(), wrap((q, r) => { db.prepare('UPD
 /* ============================ commuter: routes, trips, bookings ============================ */
 const ROUTE_WITH_AREA = `SELECT r.*,a.lat AS area_lat,a.lng AS area_lng,a.radius_m AS area_radius_m FROM route r LEFT JOIN route_area a ON a.route_id=r.route_id`;
 app.get('/api/routes', auth(), wrap((q, r) => r.json(db.prepare(ROUTE_WITH_AREA + " WHERE r.route_status='active' ORDER BY r.route_name").all())));
+app.get('/api/available-drivers', auth(), wrap((q, r) => {
+  const rows = db.prepare(`SELECT d.driver_id,u.user_name AS driver_name,o.operator_name,
+      ta.assoc_name,ta.service_areas,d.driver_profile_photo AS profile_photo,
+      (SELECT COUNT(*) FROM ride_request rr WHERE rr.request_driver_id=d.driver_id AND rr.request_status='accepted') AS active_rides
+    FROM driver d JOIN user u ON u.user_id=d.driver_user_id
+    JOIN operator o ON o.operator_id=d.driver_operator_id
+    JOIN transportassoc ta ON ta.assoc_id=o.operator_assoc_id
+    WHERE d.driver_available=1 AND d.driver_status='active' AND u.account_status='active'
+      AND o.registration_status='approved' AND ta.registration_status='active'
+    ORDER BY ta.assoc_name,u.user_name`).all();
+  const reviewSource = `SELECT t.trip_driver_id AS driver_id,rv.rating,rv.comment,
+      c.commuter_firstname || ' ' || substr(c.commuter_lastname,1,1) || '.' AS reviewer_name,
+      rv.created_at,rv.review_id,'booking' AS review_source
+    FROM driver_review rv JOIN booking b ON b.booking_id=rv.review_booking_id
+    JOIN trip t ON t.trip_id=b.booking_trip_id JOIN commuter c ON c.commuter_id=b.booking_commuter_id
+    UNION ALL
+    SELECT rr.request_driver_id AS driver_id,rv.rating,rv.comment,
+      c.commuter_firstname || ' ' || substr(c.commuter_lastname,1,1) || '.' AS reviewer_name,
+      rv.created_at,rv.review_id,'request' AS review_source
+    FROM ride_request_review rv JOIN ride_request rr ON rr.request_id=rv.review_request_id
+    JOIN commuter c ON c.commuter_id=rr.request_commuter_id`;
+  const summaries = db.prepare(`SELECT driver_id,ROUND(AVG(rating),1) AS average_rating,COUNT(*) AS review_count
+    FROM (${reviewSource}) reviews GROUP BY driver_id`).all();
+  const summaryByDriver = new Map(summaries.map(x => [x.driver_id, x]));
+  const recentReviews = db.prepare(`WITH ranked AS (
+    SELECT driver_id,rating,comment,reviewer_name,
+      ROW_NUMBER() OVER (PARTITION BY driver_id ORDER BY created_at DESC,review_source,review_id DESC) AS review_rank
+    FROM (${reviewSource}) all_reviews WHERE trim(comment)<>''
+  ) SELECT driver_id,rating,comment,reviewer_name FROM ranked WHERE review_rank<=3`).all();
+  const reviewByDriver = new Map();
+  for (const review of recentReviews) {
+    if (!reviewByDriver.has(review.driver_id)) reviewByDriver.set(review.driver_id, []);
+    reviewByDriver.get(review.driver_id).push(review);
+  }
+  const reviewableByDriver = new Map();
+  const pendingRequestByDriver = new Map();
+  if (q.role === 'commuter') {
+    const commuter = commuterOf(q.user.user_id);
+    const reviewable = db.prepare(`SELECT t.trip_driver_id,b.booking_id,r.route_name,t.departure_time
+      FROM booking b JOIN trip t ON t.trip_id=b.booking_trip_id
+      JOIN route r ON r.route_id=t.trip_route_id
+      LEFT JOIN driver_review rv ON rv.review_booking_id=b.booking_id
+      WHERE b.booking_commuter_id=? AND b.booking_status='completed' AND t.trip_status='completed'
+        AND rv.review_id IS NULL ORDER BY t.departure_time DESC`).all(commuter.commuter_id);
+    for (const booking of reviewable) {
+      if (!reviewableByDriver.has(booking.trip_driver_id)) reviewableByDriver.set(booking.trip_driver_id, []);
+      reviewableByDriver.get(booking.trip_driver_id).push({
+        booking_id: booking.booking_id,
+        route_name: booking.route_name,
+        departure_time: booking.departure_time
+      });
+    }
+    const pendingRequests = db.prepare(`SELECT request_id,request_driver_id FROM ride_request
+      WHERE request_commuter_id=? AND request_status='pending'`).all(commuter.commuter_id);
+    for (const request of pendingRequests) pendingRequestByDriver.set(request.request_driver_id, request.request_id);
+  }
+  r.json(rows.map(x => {
+    const summary = summaryByDriver.get(x.driver_id);
+    return {
+      ...x,
+      average_rating: summary ? summary.average_rating : null,
+      review_count: summary ? summary.review_count : 0,
+      service_areas: associationAreas(x.service_areas),
+      reviews: reviewByDriver.get(x.driver_id) || [],
+      reviewable_bookings: reviewableByDriver.get(x.driver_id) || [],
+      pending_request_id: pendingRequestByDriver.get(x.driver_id) || null
+    };
+  }));
+}));
+
+const RIDE_REQUEST_SELECT = `SELECT rr.request_id,rr.request_origin,rr.request_destination,rr.request_service_area,
+    rr.request_estimated_fare,rr.request_status,rr.request_created_at,rr.request_updated_at,
+    rrv.review_id,rrv.rating AS review_rating,rrv.comment AS review_comment,
+    u.user_name AS driver_name,ta.assoc_name
+  FROM ride_request rr
+  JOIN driver d ON d.driver_id=rr.request_driver_id
+  JOIN user u ON u.user_id=d.driver_user_id
+  LEFT JOIN operator o ON o.operator_id=d.driver_operator_id
+  LEFT JOIN transportassoc ta ON ta.assoc_id=o.operator_assoc_id
+  LEFT JOIN ride_request_review rrv ON rrv.review_request_id=rr.request_id`;
+
+app.get('/api/ride-requests', auth(['commuter']), wrap((q, r) => {
+  const commuter = commuterOf(q.user.user_id);
+  r.json(db.prepare(RIDE_REQUEST_SELECT + ' WHERE rr.request_commuter_id=? ORDER BY rr.request_created_at DESC,rr.request_id DESC LIMIT 100')
+    .all(commuter.commuter_id));
+}));
+
+app.post('/api/ride-requests/:id/review', auth(['commuter']), wrap((q, r) => {
+  const commuter = commuterOf(q.user.user_id);
+  const request = db.prepare(`SELECT request_id,request_status FROM ride_request
+    WHERE request_id=? AND request_commuter_id=?`).get(+q.params.id, commuter.commuter_id);
+  if (!request) return r.status(404).json({ error: 'Ride request not found.' });
+  if (request.request_status !== 'completed')
+    return r.status(400).json({ error: 'Only completed rides can be reviewed.' });
+  if (db.prepare('SELECT 1 FROM ride_request_review WHERE review_request_id=?').get(request.request_id))
+    return r.status(409).json({ error: 'This ride has already been reviewed.' });
+  const body = q.body || {}, rating = Number(body.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5)
+    return r.status(400).json({ error: 'Choose a star rating from 1 to 5.' });
+  if (body.comment != null && typeof body.comment !== 'string')
+    return r.status(400).json({ error: 'The comment must be text.' });
+  const comment = String(body.comment || '').trim();
+  if (comment.length > 280) return r.status(400).json({ error: 'Comments must be 280 characters or fewer.' });
+  const reviewId = Number(db.prepare('INSERT INTO ride_request_review(review_request_id,rating,comment) VALUES(?,?,?)')
+    .run(request.request_id, rating, comment).lastInsertRowid);
+  r.status(201).json({ review_id: reviewId, rating, comment });
+}));
+
+app.post('/api/ride-requests', auth(['commuter']), wrap((q, r) => {
+  const body = q.body || {}, commuter = commuterOf(q.user.user_id);
+  const driverId = Number(body.driver_id);
+  const origin = clean(body.origin, 160), destination = clean(body.destination, 160);
+  const serviceArea = clean(body.service_area, 80);
+  if (!Number.isInteger(driverId) || driverId < 1) return r.status(400).json({ error: 'Choose an available driver.' });
+  if (!origin || !destination || origin.toLocaleLowerCase() === destination.toLocaleLowerCase())
+    return r.status(400).json({ error: 'Enter different pickup and destination locations.' });
+  if (!serviceArea) return r.status(400).json({ error: 'Choose a nearby service area.' });
+  let estimatedFare = null;
+  if (body.fare_estimate != null) {
+    estimatedFare = Number(body.fare_estimate);
+    if (!Number.isInteger(estimatedFare) || estimatedFare < 0 || estimatedFare > 100000)
+      return r.status(400).json({ error: 'The fare estimate is invalid.' });
+  }
+  const driver = db.prepare(`SELECT d.driver_id,d.driver_user_id,d.driver_available,d.driver_status,
+      o.registration_status AS operator_status,ta.registration_status AS association_status,ta.service_areas
+    FROM driver d JOIN user u ON u.user_id=d.driver_user_id
+    JOIN operator o ON o.operator_id=d.driver_operator_id
+    JOIN transportassoc ta ON ta.assoc_id=o.operator_assoc_id
+    WHERE d.driver_id=? AND u.account_status='active'`).get(driverId);
+  if (!driver || !driver.driver_available || driver.driver_status !== 'active'
+      || driver.operator_status !== 'approved' || driver.association_status !== 'active')
+    return r.status(409).json({ error: 'This driver is no longer available. Refresh the driver list and try again.' });
+  if (!associationAreas(driver.service_areas).some(area => area.toLocaleLowerCase() === serviceArea.toLocaleLowerCase()))
+    return r.status(400).json({ error: 'This driver does not serve the selected nearby area.' });
+  if (db.prepare(`SELECT 1 FROM ride_request WHERE request_commuter_id=? AND request_driver_id=?
+      AND request_status='pending'`).get(commuter.commuter_id, driverId))
+    return r.status(409).json({ error: 'You already have a pending request for this driver.' });
+  const requestId = Number(db.prepare(`INSERT INTO ride_request
+    (request_commuter_id,request_driver_id,request_origin,request_destination,request_service_area,request_estimated_fare)
+    VALUES(?,?,?,?,?,?)`).run(commuter.commuter_id, driverId, origin, destination, serviceArea, estimatedFare).lastInsertRowid);
+  notify(driver.driver_user_id, 'New ride request', `${commuter.commuter_firstname} ${commuter.commuter_lastname} · ${origin} to ${destination} · ${serviceArea}`,
+    { type: 'ride_request', requestId });
+  r.status(201).json({ request_id: requestId, status: 'pending' });
+}));
+
+app.post('/api/ride-requests/:id/cancel', auth(['commuter']), wrap((q, r) => {
+  const commuter = commuterOf(q.user.user_id);
+  db.exec('BEGIN IMMEDIATE');
+  let driverUserId;
+  try {
+    const request = db.prepare(`SELECT rr.*,d.driver_user_id FROM ride_request rr
+      JOIN driver d ON d.driver_id=rr.request_driver_id
+      WHERE rr.request_id=? AND rr.request_commuter_id=?`).get(+q.params.id, commuter.commuter_id);
+    if (!request) { db.exec('ROLLBACK'); return r.status(404).json({ error: 'Ride request not found.' }); }
+    if (!['pending', 'accepted'].includes(request.request_status)) {
+      db.exec('ROLLBACK');
+      return r.status(400).json({ error: 'This ride request can no longer be cancelled.' });
+    }
+    db.prepare(`UPDATE ride_request SET request_status='cancelled',request_updated_at=datetime('now')
+      WHERE request_id=? AND request_status=?`).run(request.request_id, request.request_status);
+    db.exec('COMMIT');
+    driverUserId = request.driver_user_id;
+  } catch (error) { db.exec('ROLLBACK'); throw error; }
+  notify(driverUserId, 'Ride request cancelled', `Request #${q.params.id} was cancelled by the commuter.`,
+    { type: 'ride_request', requestId: +q.params.id });
+  r.json({ ok: true });
+}));
 
 /* Current posted fares, for the commuter "fare finder". */
 app.get('/api/tariffs', auth(), wrap((q, r) => r.json(db.prepare(`SELECT tf.tariff_id,tf.tariff_route_id,tf.vehicle_type,tf.regular_fare,tf.discounted_fare,
@@ -176,7 +421,7 @@ app.get('/api/trips', auth(), wrap((q, r) => {
   const rows = db.prepare(`SELECT t.trip_id,t.trip_route_id,t.trip_vehicle_id,t.departure_time,t.arrival_time,t.available_seats,t.trip_status,
       r.route_name,r.route_origin,r.route_destination,
       v.vehicle_type,v.plate_number,v.passenger_capacity,
-      d.driver_id,u.user_name AS driver_name,o.operator_contact AS driver_phone,
+      d.driver_id,u.user_name AS driver_name,
       ${RIDER_INFO},
       tf.tariff_id,tf.regular_fare,tf.discounted_fare
     FROM trip t
@@ -197,10 +442,11 @@ app.get('/api/trips', auth(), wrap((q, r) => {
 }));
 
 const BOOKING_SELECT = `SELECT b.booking_id,b.booking_trip_id,b.booking_tariff_id,b.booking_date,b.number_of_passengers,b.fare_per_passenger,b.total_fare,b.booking_status,
+  rv.review_id,rv.rating AS review_rating,rv.comment AS review_comment,
   t.departure_time,t.arrival_time,t.trip_status,
   r.route_id,r.route_name,r.route_origin,r.route_destination,
   v.vehicle_type,v.plate_number,
-  d.driver_id,u.user_name AS driver_name,o.operator_contact AS driver_phone,
+  d.driver_id,u.user_name AS driver_name,
   ${RIDER_INFO}
   FROM booking b
   JOIN trip t ON t.trip_id=b.booking_trip_id
@@ -209,7 +455,8 @@ const BOOKING_SELECT = `SELECT b.booking_id,b.booking_trip_id,b.booking_tariff_i
   JOIN driver d ON d.driver_id=t.trip_driver_id
   JOIN user u ON u.user_id=d.driver_user_id
   LEFT JOIN operator o ON o.operator_id=d.driver_operator_id
-  LEFT JOIN transportassoc ta ON ta.assoc_id=o.operator_assoc_id`;
+  LEFT JOIN transportassoc ta ON ta.assoc_id=o.operator_assoc_id
+  LEFT JOIN driver_review rv ON rv.review_booking_id=b.booking_id`;
 
 app.post('/api/bookings', auth(['commuter']), wrap((q, r) => {
   const c = commuterOf(q.user.user_id);
@@ -238,6 +485,29 @@ app.post('/api/bookings', auth(['commuter']), wrap((q, r) => {
 app.get('/api/bookings', auth(['commuter']), wrap((q, r) => {
   const c = commuterOf(q.user.user_id);
   r.json(db.prepare(BOOKING_SELECT + ' WHERE b.booking_commuter_id=? ORDER BY b.booking_id DESC LIMIT 100').all(c.commuter_id));
+}));
+
+app.post('/api/bookings/:id/review', auth(['commuter']), wrap((q, r) => {
+  const commuter = commuterOf(q.user.user_id);
+  const booking = db.prepare(`SELECT b.booking_id,b.booking_status,t.trip_status
+    FROM booking b JOIN trip t ON t.trip_id=b.booking_trip_id
+    WHERE b.booking_id=? AND b.booking_commuter_id=?`).get(+q.params.id, commuter.commuter_id);
+  if (!booking) return r.status(404).json({ error: 'Booking not found.' });
+  if (booking.booking_status !== 'completed' || booking.trip_status !== 'completed')
+    return r.status(400).json({ error: 'Only completed bookings can be reviewed.' });
+  if (db.prepare('SELECT 1 FROM driver_review WHERE review_booking_id=?').get(booking.booking_id))
+    return r.status(409).json({ error: 'This booking has already been reviewed.' });
+  const body = q.body || {};
+  const rating = Number(body.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5)
+    return r.status(400).json({ error: 'Choose a star rating from 1 to 5.' });
+  if (body.comment != null && typeof body.comment !== 'string')
+    return r.status(400).json({ error: 'The comment must be text.' });
+  const comment = String(body.comment || '').trim();
+  if (comment.length > 280) return r.status(400).json({ error: 'Comments must be 280 characters or fewer.' });
+  const reviewId = Number(db.prepare('INSERT INTO driver_review(review_booking_id,rating,comment) VALUES(?,?,?)')
+    .run(booking.booking_id, rating, comment).lastInsertRowid);
+  r.status(201).json({ review_id: reviewId, rating, comment });
 }));
 
 app.post('/api/bookings/:id/cancel', auth(['commuter']), wrap((q, r) => {
@@ -294,6 +564,8 @@ function parseVehicle(b) {
     const x = b.docs?.[k];
     if (x) {
       if (typeof x.data !== 'string' || !/^data:(image\/(jpeg|png|webp)|application\/pdf);base64,/.test(x.data) || x.data.length > 1.8e6) return { error: 'Invalid or too large file: ' + k };
+      if (k === 'd_ph' && !/^data:image\/(jpeg|png|webp);base64,/.test(x.data))
+        return { error: 'Vehicle photo must be a JPEG, PNG, or WebP image.' };
       docs[k] = { name: clean(x.name, 80), data: x.data };
     }
   }
@@ -384,18 +656,118 @@ app.patch('/api/trips/:id/status', auth(['driver', 'admin']), wrap((q, r) => {
 
 app.get('/api/driver/state', auth(['driver']), wrap((q, r) => {
   const uid = q.user.user_id, d = driverOf(uid), op = operatorOf(uid);
+  const association = op && op.operator_assoc_id
+    ? db.prepare('SELECT assoc_name,service_areas,registration_status FROM transportassoc WHERE assoc_id=?').get(op.operator_assoc_id)
+    : null;
   const trips = d ? db.prepare(`SELECT t.*,rt.route_name,rt.route_origin,rt.route_destination,v.plate_number,v.vehicle_type,v.passenger_capacity,
       (SELECT COUNT(*) FROM booking b WHERE b.booking_trip_id=t.trip_id AND b.booking_status='confirmed') bookings,
       (SELECT COALESCE(SUM(b.number_of_passengers),0) FROM booking b WHERE b.booking_trip_id=t.trip_id AND b.booking_status='confirmed') passengers
     FROM trip t JOIN route rt ON rt.route_id=t.trip_route_id JOIN vehicle v ON v.vehicle_id=t.trip_vehicle_id
     WHERE t.trip_driver_id=? ORDER BY CASE t.trip_status WHEN 'ongoing' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END, t.departure_time DESC LIMIT 60`).all(d.driver_id) : [];
-  const bookings = d ? db.prepare(`SELECT b.*,t.departure_time,rt.route_name,c.commuter_firstname,c.commuter_lastname,cu.user_email AS commuter_email
+  const bookings = d ? db.prepare(`SELECT b.*,t.departure_time,rt.route_name,c.commuter_firstname,c.commuter_lastname,
+      CASE WHEN b.booking_status='confirmed' AND t.trip_status IN ('scheduled','ongoing')
+        THEN cu.user_email ELSE NULL END AS commuter_email,
+      CASE WHEN b.booking_status='confirmed' AND t.trip_status IN ('scheduled','ongoing')
+        THEN c.commuter_phone ELSE NULL END AS commuter_phone
     FROM booking b JOIN trip t ON t.trip_id=b.booking_trip_id JOIN route rt ON rt.route_id=t.trip_route_id
     JOIN commuter c ON c.commuter_id=b.booking_commuter_id JOIN user cu ON cu.user_id=c.commuter_user_id
     WHERE t.trip_driver_id=? ORDER BY b.booking_id DESC LIMIT 100`).all(d.driver_id) : [];
+  const rideRequests = d ? db.prepare(`SELECT rr.request_id,rr.request_driver_id,rr.request_origin,rr.request_destination,
+      rr.request_service_area,rr.request_estimated_fare,rr.request_status,rr.request_created_at,rr.request_updated_at,
+      c.commuter_firstname,c.commuter_lastname,
+      CASE WHEN rr.request_status IN ('pending','accepted') THEN c.commuter_phone ELSE NULL END AS commuter_phone
+    FROM ride_request rr JOIN commuter c ON c.commuter_id=rr.request_commuter_id
+    WHERE rr.request_driver_id=?
+    ORDER BY CASE rr.request_status WHEN 'pending' THEN 0 WHEN 'accepted' THEN 1 ELSE 2 END,
+      rr.request_created_at DESC,rr.request_id DESC LIMIT 100`).all(d.driver_id) : [];
   const vehicles = op ? db.prepare('SELECT * FROM vehicle WHERE vehicle_operator_id=? ORDER BY vehicle_id DESC').all(op.operator_id).map(vOut) : [];
   const ratings = 0;
-  r.json({ profile: pub(q.user), operator: op || null, driver: d || null, vehicles, trips, bookings, ratings });
+  r.json({ profile: pub(q.user), operator: op || null, association: association ? { ...association, service_areas: associationAreas(association.service_areas) } : null, driver: d || null, vehicles, trips, bookings, ride_requests: rideRequests, ratings });
+}));
+
+app.patch('/api/ride-requests/:id/status', auth(['driver']), wrap((q, r) => {
+  const body = q.body || {}, status = clean(body.status, 20), driver = driverOf(q.user.user_id);
+  if (!['accepted', 'declined', 'completed'].includes(status))
+    return r.status(400).json({ error: 'Choose accept, decline, or complete.' });
+  if (!driver) return r.status(404).json({ error: 'Driver profile not found.' });
+  db.exec('BEGIN IMMEDIATE');
+  let commuterUserId;
+  try {
+    const request = db.prepare(`SELECT rr.*,c.commuter_user_id FROM ride_request rr
+      JOIN commuter c ON c.commuter_id=rr.request_commuter_id
+      WHERE rr.request_id=? AND rr.request_driver_id=?`).get(+q.params.id, driver.driver_id);
+    if (!request) { db.exec('ROLLBACK'); return r.status(404).json({ error: 'Ride request not found.' }); }
+    const expectedStatus = status === 'completed' ? 'accepted' : 'pending';
+    if (request.request_status !== expectedStatus) {
+      db.exec('ROLLBACK');
+      return r.status(409).json({ error: status === 'completed' ? 'Only accepted requests can be completed.' : 'This request has already been handled.' });
+    }
+    if (status === 'accepted') {
+      const availability = db.prepare(`UPDATE driver SET driver_available=1
+        WHERE driver_id=? AND driver_available=1 AND driver_status='active'`).run(driver.driver_id);
+      if (availability.changes !== 1) {
+        db.exec('ROLLBACK');
+        return r.status(409).json({ error: 'You must be available to accept this request.' });
+      }
+    }
+    db.prepare(`UPDATE ride_request SET request_status=?,request_updated_at=datetime('now')
+      WHERE request_id=? AND request_status=?`).run(status, request.request_id, expectedStatus);
+    db.exec('COMMIT');
+    commuterUserId = request.commuter_user_id;
+  } catch (error) { db.exec('ROLLBACK'); throw error; }
+  const requestId = +q.params.id;
+  const message = status === 'accepted' ? 'Your driver accepted the ride request.'
+    : status === 'declined' ? 'Your driver declined the ride request.'
+      : 'Your driver marked the ride as completed.';
+  notify(commuterUserId, 'Ride request ' + status, message, { type: 'ride_request', requestId });
+  r.json({ ok: true, request_id: requestId, status });
+}));
+
+app.patch('/api/driver/profile-photo', auth(['driver']), wrap((q, r) => {
+  const d = driverOf(q.user.user_id);
+  if (!d) return r.status(404).json({ error: 'Driver profile not found.' });
+  const body = q.body || {};
+  if (!Object.prototype.hasOwnProperty.call(body, 'photo'))
+    return r.status(400).json({ error: 'Choose a photo or send null to remove it.' });
+  const photo = body.photo;
+  if (photo !== null) {
+    if (typeof photo !== 'string' || photo.length > 500000
+      || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))
+      return r.status(400).json({ error: 'Choose a valid JPEG, PNG, or WebP photo under 500 KB.' });
+    const data = photo.slice(photo.indexOf(',') + 1);
+    const bytes = Buffer.from(data, 'base64');
+    const mime = photo.slice(5, photo.indexOf(';'));
+    const isJpeg = mime === 'image/jpeg' && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    const isPng = mime === 'image/png' && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    const isWebp = mime === 'image/webp' && bytes.length >= 12
+      && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+    if (data.length % 4 !== 0 || bytes.toString('base64') !== data || !(isJpeg || isPng || isWebp))
+      return r.status(400).json({ error: 'The profile photo data is invalid.' });
+  }
+  db.prepare('UPDATE driver SET driver_profile_photo=? WHERE driver_id=?').run(photo, d.driver_id);
+  r.json({ ok: true });
+}));
+
+app.patch('/api/driver/availability', auth(['driver']), wrap((q, r) => {
+  if (typeof q.body.available !== 'boolean') return r.status(400).json({ error: 'Choose whether you are available.' });
+  const d = driverOf(q.user.user_id);
+  if (!d || d.driver_status !== 'active') return r.status(403).json({ error: 'Your driver account is not active.' });
+  if (q.body.available) {
+    const association = db.prepare(`SELECT ta.service_areas,ta.registration_status FROM operator o
+      JOIN transportassoc ta ON ta.assoc_id=o.operator_assoc_id WHERE o.operator_id=? AND o.registration_status='approved'`).get(d.driver_operator_id);
+    if (!association || association.registration_status !== 'active' || !associationAreas(association.service_areas).length)
+      return r.status(400).json({ error: 'Ask an administrator to assign your driver account to an active TODA with service areas before going available.' });
+  }
+  db.prepare('UPDATE driver SET driver_available=? WHERE driver_id=?').run(q.body.available ? 1 : 0, d.driver_id);
+  r.json({ available: q.body.available });
+}));
+app.patch('/api/driver/password', auth(['driver']), wrap((q, r) => {
+  const current = String(q.body.current_password || ''), next = String(q.body.new_password || '');
+  if (next.length < 8) return r.status(400).json({ error: 'New password must be at least 8 characters.' });
+  if (current === next) return r.status(400).json({ error: 'Choose a different password.' });
+  if (!bcrypt.compareSync(current, q.user.user_password)) return r.status(400).json({ error: 'Current password is incorrect.' });
+  db.prepare('UPDATE user SET user_password=? WHERE user_id=?').run(bcrypt.hashSync(next, 10), q.user.user_id);
+  r.json({ ok: true });
 }));
 
 app.get('/api/driver/trips', auth(['driver']), wrap((q, r) => {
@@ -482,7 +854,7 @@ function saveArea(routeId, a) {
 }
 app.get('/api/admin/routes', auth(['admin']), wrap((q, r) => r.json(db.prepare(ROUTE_WITH_AREA + ' ORDER BY r.route_name').all())));
 app.post('/api/admin/routes', auth(['admin']), wrap((q, r) => {
-  const b = q.body, name = clean(b.route_name, 80), o = clean(b.route_origin, 80), d = clean(b.route_destination, 80);
+  const b = q.body, name = clean(b.route_name, 140), o = clean(b.route_origin, 80), d = clean(b.route_destination, 200);
   if (!name || !o || !d) return r.status(400).json({ error: 'Route name, origin and destination are required.' });
   const area = parseArea(b); if (area && area.error) return r.status(400).json({ error: area.error });
   const id = Number(db.prepare('INSERT INTO route(route_name,route_origin,route_destination,route_description,route_status) VALUES(?,?,?,?,?)').run(name, o, d, clean(b.route_description, 300) || null, b.route_status === 'inactive' ? 'inactive' : 'active').lastInsertRowid);
@@ -493,7 +865,7 @@ app.put('/api/admin/routes/:id', auth(['admin']), wrap((q, r) => {
   const b = q.body;
   const area = parseArea(b); if (area && area.error) return r.status(400).json({ error: area.error });
   db.prepare('UPDATE route SET route_name=?,route_origin=?,route_destination=?,route_description=?,route_status=? WHERE route_id=?')
-    .run(clean(b.route_name, 80), clean(b.route_origin, 80), clean(b.route_destination, 80), clean(b.route_description, 300) || null, b.route_status === 'inactive' ? 'inactive' : 'active', +q.params.id);
+    .run(clean(b.route_name, 140), clean(b.route_origin, 80), clean(b.route_destination, 200), clean(b.route_description, 300) || null, b.route_status === 'inactive' ? 'inactive' : 'active', +q.params.id);
   saveArea(+q.params.id, area);
   r.json({ ok: true });
 }));
@@ -514,27 +886,41 @@ app.put('/api/admin/tariffs/:id', auth(['admin']), wrap((q, r) => {
 }));
 
 /* ---- transport associations + operators ---- */
-app.get('/api/admin/associations', auth(['admin']), wrap((q, r) => r.json(db.prepare('SELECT * FROM transportassoc ORDER BY assoc_name').all())));
+app.get('/api/admin/associations', auth(['admin']), wrap((q, r) => r.json(db.prepare('SELECT * FROM transportassoc ORDER BY assoc_name').all()
+  .map(a => ({ ...a, service_areas: associationAreas(a.service_areas) })))));
 app.post('/api/admin/associations', auth(['admin']), wrap((q, r) => {
   const b = q.body, name = clean(b.assoc_name, 80);
   if (!name) return r.status(400).json({ error: 'Association name is required.' });
-  const id = Number(db.prepare('INSERT INTO transportassoc(assoc_name,assoc_number,assoc_address,registration_status) VALUES(?,?,?,?)').run(name, clean(b.assoc_number, 40) || null, clean(b.assoc_address, 160) || null, b.registration_status === 'inactive' ? 'inactive' : 'active').lastInsertRowid);
+  const areas = serviceAreas(b.service_areas);
+  const id = Number(db.prepare('INSERT INTO transportassoc(assoc_name,assoc_number,assoc_address,service_areas,registration_status) VALUES(?,?,?,?,?)').run(name, clean(b.assoc_number, 40) || null, clean(b.assoc_address, 160) || null, JSON.stringify(areas), b.registration_status === 'inactive' ? 'inactive' : 'active').lastInsertRowid);
   r.json({ assoc_id: id });
 }));
 app.put('/api/admin/associations/:id', auth(['admin']), wrap((q, r) => {
-  const b = q.body;
-  db.prepare('UPDATE transportassoc SET assoc_name=?,assoc_number=?,assoc_address=?,registration_status=? WHERE assoc_id=?').run(clean(b.assoc_name, 80), clean(b.assoc_number, 40) || null, clean(b.assoc_address, 160) || null, b.registration_status === 'inactive' ? 'inactive' : 'active', +q.params.id);
+  const b = q.body, name = clean(b.assoc_name, 80);
+  if (!name) return r.status(400).json({ error: 'Association name is required.' });
+  db.prepare('UPDATE transportassoc SET assoc_name=?,assoc_number=?,assoc_address=?,service_areas=?,registration_status=? WHERE assoc_id=?')
+    .run(name, clean(b.assoc_number, 40) || null, clean(b.assoc_address, 160) || null, JSON.stringify(serviceAreas(b.service_areas)), b.registration_status === 'inactive' ? 'inactive' : 'active', +q.params.id);
   r.json({ ok: true });
 }));
 
-app.get('/api/admin/operators', auth(['admin']), wrap((q, r) => r.json(db.prepare(`SELECT o.*,a.assoc_name,u.user_email,
+app.get('/api/admin/operators', auth(['admin']), wrap((q, r) => r.json(db.prepare(`SELECT o.*,a.assoc_name,a.service_areas,u.user_email,
     (SELECT COUNT(*) FROM vehicle v WHERE v.vehicle_operator_id=o.operator_id) vehicles,
     (SELECT COUNT(*) FROM driver d WHERE d.driver_operator_id=o.operator_id) drivers
-  FROM operator o LEFT JOIN transportassoc a ON a.assoc_id=o.operator_assoc_id JOIN user u ON u.user_id=o.operator_user_id ORDER BY o.operator_id DESC`).all())));
+  FROM operator o LEFT JOIN transportassoc a ON a.assoc_id=o.operator_assoc_id JOIN user u ON u.user_id=o.operator_user_id ORDER BY o.operator_id DESC`).all()
+  .map(o => ({ ...o, service_areas: associationAreas(o.service_areas) })))));
 app.patch('/api/admin/operators/:id', auth(['admin']), wrap((q, r) => {
   const st = clean(q.body.registration_status, 20);
   if (!['pending', 'approved', 'rejected', 'suspended'].includes(st)) return r.status(400).json({ error: 'Invalid status.' });
   db.prepare('UPDATE operator SET registration_status=? WHERE operator_id=?').run(st, +q.params.id);
+  r.json({ ok: true });
+}));
+app.patch('/api/admin/operators/:id/association', auth(['admin']), wrap((q, r) => {
+  const operatorId = +q.params.id;
+  if (!db.prepare('SELECT 1 FROM operator WHERE operator_id=?').get(operatorId)) return r.status(404).json({ error: 'Operator not found.' });
+  const associationId = q.body.assoc_id === '' || q.body.assoc_id == null ? null : Number(q.body.assoc_id);
+  if (associationId !== null && (!Number.isInteger(associationId) || !db.prepare('SELECT 1 FROM transportassoc WHERE assoc_id=?').get(associationId)))
+    return r.status(400).json({ error: 'Choose a valid TODA.' });
+  db.prepare('UPDATE operator SET operator_assoc_id=? WHERE operator_id=?').run(associationId, operatorId);
   r.json({ ok: true });
 }));
 

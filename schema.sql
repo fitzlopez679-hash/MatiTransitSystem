@@ -1,7 +1,6 @@
 -- Mati City Transit - ERD schema
 -- Every table/column below mirrors the supplied ERD (ERDmodel.pdf).
--- Three auxiliary tables (vdocs, invites, route_area) are NOT in the ERD: they only support
--- file uploads and admin invitations. Everything else is 1:1 with the ERD.
+-- Auxiliary tables support uploads, invites, route coverage, reviews, and on-demand requests.
 
 PRAGMA foreign_keys = ON;
 
@@ -22,6 +21,7 @@ CREATE TABLE IF NOT EXISTS commuter (
   commuter_firstname      TEXT    NOT NULL,
   commuter_lastname       TEXT    NOT NULL,
   commuter_address        TEXT,
+  commuter_phone          TEXT,
   commuter_date_registered TEXT   NOT NULL DEFAULT (date('now'))
 );
 
@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS notification (
   notif_user_id        INTEGER NOT NULL REFERENCES user(user_id) ON DELETE CASCADE,
   notification_title   TEXT    NOT NULL,
   notification_message TEXT    NOT NULL,
+  notification_type    TEXT,
+  notification_request_id INTEGER,
   date_sent            TEXT    NOT NULL DEFAULT (datetime('now')),
   is_read              INTEGER NOT NULL DEFAULT 0
 );
@@ -48,6 +50,7 @@ CREATE TABLE IF NOT EXISTS transportassoc (
   assoc_name          TEXT    NOT NULL,
   assoc_number        TEXT    UNIQUE,
   assoc_address       TEXT,
+  service_areas       TEXT    NOT NULL DEFAULT '[]',
   registration_status TEXT    NOT NULL DEFAULT 'active' -- active | inactive
 );
 
@@ -69,7 +72,9 @@ CREATE TABLE IF NOT EXISTS driver (
   driver_operator_id        INTEGER REFERENCES operator(operator_id) ON DELETE SET NULL,
   driver_licence_number     TEXT,
   driver_licence_expiration TEXT,
-  driver_status             TEXT    NOT NULL DEFAULT 'active' -- active | suspended | expired
+  driver_status             TEXT    NOT NULL DEFAULT 'active', -- active | suspended | expired
+  driver_available          INTEGER NOT NULL DEFAULT 0 CHECK (driver_available IN (0, 1)),
+  driver_profile_photo      TEXT
 );
 
 -- ========== ROUTE ==========
@@ -130,6 +135,38 @@ CREATE TABLE IF NOT EXISTS booking (
   booking_status        TEXT    NOT NULL DEFAULT 'confirmed' -- confirmed | cancelled | completed
 );
 
+-- A commuter may review a driver once for each completed booking.
+CREATE TABLE IF NOT EXISTS driver_review (
+  review_id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  review_booking_id  INTEGER NOT NULL UNIQUE REFERENCES booking(booking_id) ON DELETE CASCADE,
+  rating             INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment            TEXT    NOT NULL DEFAULT '' CHECK (length(comment) <= 280),
+  created_at         TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+-- On-demand booking requests are independent of scheduled trips.
+CREATE TABLE IF NOT EXISTS ride_request (
+  request_id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_commuter_id     INTEGER NOT NULL REFERENCES commuter(commuter_id) ON DELETE CASCADE,
+  request_driver_id       INTEGER NOT NULL REFERENCES driver(driver_id) ON DELETE CASCADE,
+  request_origin          TEXT    NOT NULL,
+  request_destination     TEXT    NOT NULL,
+  request_service_area    TEXT    NOT NULL,
+  request_estimated_fare  INTEGER CHECK (request_estimated_fare IS NULL OR request_estimated_fare >= 0),
+  request_status          TEXT    NOT NULL DEFAULT 'pending'
+    CHECK (request_status IN ('pending', 'accepted', 'declined', 'cancelled', 'completed')),
+  request_created_at      TEXT    NOT NULL DEFAULT (datetime('now')),
+  request_updated_at      TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ride_request_review (
+  review_id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  review_request_id  INTEGER NOT NULL UNIQUE REFERENCES ride_request(request_id) ON DELETE CASCADE,
+  rating             INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment            TEXT    NOT NULL DEFAULT '' CHECK (length(comment) <= 280),
+  created_at         TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
 -- ========== COMPLAINT ==========
 CREATE TABLE IF NOT EXISTS complaint (
   complaint_id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -179,6 +216,10 @@ CREATE INDEX IF NOT EXISTS ix_operator_user   ON operator(operator_user_id);
 CREATE INDEX IF NOT EXISTS ix_operator_assoc  ON operator(operator_assoc_id);
 CREATE INDEX IF NOT EXISTS ix_driver_user     ON driver(driver_user_id);
 CREATE INDEX IF NOT EXISTS ix_driver_operator ON driver(driver_operator_id);
+CREATE INDEX IF NOT EXISTS ix_ride_request_driver ON ride_request(request_driver_id,request_status,request_created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_ride_request_commuter ON ride_request(request_commuter_id,request_created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ride_request_pending ON ride_request(request_commuter_id,request_driver_id)
+  WHERE request_status='pending';
 CREATE INDEX IF NOT EXISTS ix_tariff_route    ON tariff(tariff_route_id);
 CREATE INDEX IF NOT EXISTS ix_vehicle_operator ON vehicle(vehicle_operator_id);
 CREATE INDEX IF NOT EXISTS ix_trip_route      ON trip(trip_route_id);

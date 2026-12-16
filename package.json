@@ -5,6 +5,7 @@
  "scripts": {
   "start": "node --disable-warning=ExperimentalWarning --env-file=.env server.js",
   "migrate": "node --env-file=.env migrate.js",
+  "seed:demo-drivers": "node --env-file=.env seed-demo-drivers.js",
   "test": "node --env-file=.env test-api.js"
  },
  "dependencies": {

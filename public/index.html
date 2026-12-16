@@ -179,7 +179,6 @@ nav button i .ic{display:inline-block;width:22px;height:22px;vertical-align:midd
 .fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:2px 16px}.fg input[type=file]{height:auto;padding:9px}.fg select{width:100%}
 /* ===== driver dashboard + ride booking ===== */
 #dtabs{flex-direction:row!important;margin-bottom:14px}
-.sw{position:relative;width:54px;height:30px;flex:none;margin:0}.sw input{opacity:0;width:0;height:0;position:absolute}.sw i{position:absolute;inset:0;background:#cfdada;border-radius:30px;transition:.2s;cursor:pointer}.sw i:before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 2px 6px #0003}.sw input:checked+i{background:#3b8f72}.sw input:checked+i:before{transform:translateX(24px)}.sw input:disabled+i{opacity:.5;cursor:not-allowed}
 .pulse{display:inline-block;width:10px;height:10px;border-radius:50%;background:#3b8f72;margin-right:8px;animation:pl 1.4s infinite}@keyframes pl{50%{opacity:.25;transform:scale(1.5)}}
 .stars{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#rpane .box{margin-left:0;margin-right:0}
 @media(min-width:900px){#ride.on{max-width:640px;margin:0 auto;width:100%}}
@@ -204,6 +203,14 @@ nav button i .ic{display:inline-block;width:22px;height:22px;vertical-align:midd
 .note small{display:block;color:var(--mut);font-size:12px;line-height:1.45}
 .note em{display:block;font-style:normal;color:#93a3aa;font-size:11px;margin-top:4px}
 .nempty{text-align:center;color:var(--mut);font-size:13px;padding:26px 12px}
+#driver .adm-main{position:relative}
+#driver .driver-notif-toolbar{position:absolute;top:20px;right:28px;z-index:1300}
+#driver .driver-notif-toolbar .ib{width:42px;height:42px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--deep);box-shadow:var(--sh);cursor:pointer}
+#driver .driver-notif-toolbar .ib .ic{width:20px;height:20px}
+.npanel,.npanel *,.notification-modal,.notification-modal *{color:#111!important}
+.driver-live-status{font-size:11px;font-weight:600;color:#2d765f;white-space:nowrap}
+.driver-live-status.error{color:#a33a3a}
+@media(max-width:899px){#driver .driver-notif-toolbar{top:14px;right:16px}}
 /* ===== nearby places (geolocation) ===== */
 .nearcta .stop{display:flex;align-items:center;gap:7px}
 .nearhint{color:var(--mut);font-size:12.5px;line-height:1.5;margin:7px 0 10px}
@@ -306,17 +313,128 @@ nav .nv-brand,nav .nv-foot{display:none}nav .nv-items{display:contents}
 
 /* --- ride --- */
 .rd-pick select{height:48px;font-weight:600}.rd-pick label{margin-top:0}
+.rd-pick input[type=search]{height:48px;font-weight:600}
+#ride .rd-pick input[type=search]{width:100%;height:50px;background:#f6fafa!important;color:var(--ink)!important;-webkit-text-fill-color:var(--ink);color-scheme:light;border:1.5px solid #dbe6e6;border-radius:14px;padding:0 14px;font-size:14.5px}
+#ride .rd-pick input[type=search]::placeholder{-webkit-text-fill-color:#71828a;opacity:1}
+#ride .rd-pick input[type=search]:focus{background:#fff!important;border-color:var(--teal);box-shadow:0 0 0 4px #2f7f9522;outline:0}
+.rd-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.rd-fields>div>label{margin:0 0 6px;color:var(--mut)}
+.rd-search-wrap{position:relative;min-width:0}
+.rd-suggestions{position:absolute;z-index:30;top:calc(100% - 1px);left:0;right:0;max-height:280px;overflow:auto;padding:5px;background:#fff;border:1.5px solid #dbe6e6;border-radius:0 0 14px 14px;box-shadow:0 12px 28px #14233220}
+.rd-suggestions[hidden]{display:none}
+.rd-suggestion{display:block;width:100%;padding:10px 11px;border:0;border-radius:9px;background:#fff;color:var(--ink);font:500 13px Inter,sans-serif;text-align:left;cursor:pointer}
+.rd-suggestion:hover,.rd-suggestion.active{background:#edf7f5;color:var(--deep)}
+.rd-source{display:block;margin:8px 4px 14px;color:var(--mut);font-size:11px}
+.rd-source a{color:var(--teal);font-weight:600}
+.available-driver-list{display:grid;gap:10px;margin-bottom:16px}
+.available-driver{display:grid;gap:11px;min-width:0;padding:13px;border:1px solid #e3eded;border-radius:16px;background:#fff;box-shadow:var(--sh)}
+.available-driver-head{display:flex;align-items:center;gap:11px;min-width:0}
+.available-driver-avatar{display:grid;place-items:center;overflow:hidden;flex:none;width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#3f8f9f,#27566f);color:#fff;font-weight:700}
+.available-driver-avatar img{width:100%;height:100%;object-fit:cover}
+.available-driver-info{display:grid;gap:3px;flex:1;min-width:0}
+.available-driver-info>b{font-size:14px}
+.available-driver-info>small{color:var(--mut);font-size:11.5px;line-height:1.4;overflow-wrap:anywhere}
+.available-pill{display:flex;align-items:center;gap:6px;flex:none;padding:5px 9px;border-radius:20px;background:#dff3ea;color:#2a7a5d;font-size:11px;font-weight:700;white-space:nowrap}
+.available-pill i{width:7px;height:7px;border-radius:50%;background:#3b8f72}
+.available-pill.carrying{background:#fff0d6;color:#805719}
+.available-pill.carrying i{background:#d69827}
+.available-driver-reviews{display:grid;gap:7px;padding-top:10px;border-top:1px solid #edf1f1}
+.driver-review-summary{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--ink)}
+.driver-review-summary>span,.driver-review>div>span{color:#d28a16}
+.driver-review-summary>small{margin-left:3px;color:var(--mut);font-size:11px;font-weight:500}
+.driver-review{display:grid;gap:2px;min-width:0}
+.driver-review>div{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px}
+.driver-review>div>b{color:var(--ink)}
+.driver-review>div>span{white-space:nowrap;letter-spacing:1px}
+.driver-review>p{margin:0;color:var(--mut);font-size:11.5px;line-height:1.45;overflow-wrap:anywhere}
+.driver-no-reviews{color:var(--mut);font-size:11.5px}
+.driver-card-actions{display:flex;align-items:center;gap:10px;padding-top:10px;border-top:1px solid #edf1f1}
+.book-driver-btn{width:auto;margin:0;padding:0 22px;white-space:nowrap}
+#ride .book-driver-btn:disabled{opacity:.65;cursor:not-allowed;box-shadow:none;background:#cfdada;color:#52666b}
+.driver-card-actions>small{color:var(--mut);font-size:11px;line-height:1.4}
+.driver-photo-tools{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:12px}
+.driver-photo-tools input{max-width:100%;font-size:12px}
+.d-profile-avatar{overflow:hidden;padding:0}
+.d-profile-avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.vehicle-photo-upload{display:grid;gap:8px;margin-top:16px;max-width:420px}
+.vehicle-photo-upload label{font-weight:700}
+.vehicle-photo-upload small{color:var(--mut);font-size:11px}
+#vPhotoPreview img{display:block;max-width:100%;max-height:240px;object-fit:contain;border:1px solid var(--line);border-radius:14px;background:#f6fafa}
+.booking-review{margin-top:10px;padding:10px 12px;border-radius:12px;background:#f6fafa;font-size:12px}
+.booking-review b{color:var(--ink)}
+.booking-review-stars{color:#d28a16;letter-spacing:1px}
+.booking-review p{margin:5px 0 0;color:var(--mut);line-height:1.45;overflow-wrap:anywhere}
+.review-comment{min-height:84px;resize:vertical}
+.ride-requests-section{margin-bottom:16px}
+.ride-requests-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.ride-requests-heading h3{margin:0}
+.ride-request-list{display:grid;gap:10px}
+.ride-request-card{display:grid;gap:8px;min-width:0;padding:13px;border:1px solid #e3eded;border-radius:14px;background:#fff}
+.ride-request-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ride-request-head>b{min-width:0;font-size:13px;overflow-wrap:anywhere}
+.ride-request-card>small{color:var(--mut);font-size:11px}
+.ride-request-route{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);gap:8px;align-items:start}
+.ride-request-route>span{display:grid;gap:3px;min-width:0}
+.ride-request-route>span>small{font-size:9px;letter-spacing:.7px;color:var(--mut);font-weight:700}
+.ride-request-route>span>b{font-size:12px;overflow-wrap:anywhere}
+.ride-request-route>i{padding-top:12px;color:var(--teal);font-style:normal;font-weight:700}
+.ride-request-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px;border-top:1px solid #edf1f1;color:var(--mut);font-size:11px}
+.ride-request-actions{display:flex;gap:7px;flex:none}
+.ride-request-contact{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding-top:8px;border-top:1px solid #edf1f1;font-size:11px}
+.ride-request-contact a.mini{text-decoration:none}
+.ride-request-contact small,.ride-contact-hint{color:var(--mut);font-size:11px}
+.ride-request-summary{display:grid;gap:9px;padding:12px;border-radius:14px;background:#f6fafa}
+.ride-request-summary>small{color:var(--mut);font-size:12px}
+.ride-request-summary>div{display:grid;grid-template-columns:75px 1fr;gap:10px;font-size:12px}
+.ride-request-summary>div>span{color:var(--mut)}
+.ride-request-summary>div>b{overflow-wrap:anywhere}
+.availability-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.availability-state{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.availability-state i{width:9px;height:9px;border-radius:50%;background:#9aa8ad}
+.availability-state.on i{background:#3b8f72}
+.availability-action{flex:none;min-height:44px;padding:0 18px;border:0;border-radius:12px;font:700 13px Inter,sans-serif;cursor:pointer;transition:background .15s,transform .15s}
+.availability-action.online{background:linear-gradient(135deg,#3b9476,#2d765f);color:#fff;box-shadow:0 6px 16px #2d765f33}
+.availability-action.pause{background:#eef3f3;color:var(--deep)}
+.availability-action:active{transform:scale(.98)}
+.availability-action:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+.availability-areas{padding:12px;border-radius:12px;background:#f6fafa;color:var(--mut);font-size:12.5px;line-height:1.55}
+.availability-hint{margin-top:10px;color:var(--mut);font-size:12px;line-height:1.5}
+@media(max-width:520px){.availability-row{align-items:stretch;flex-direction:column}.availability-action{width:100%}}
+.rd-fare-wrap{grid-column:1/-1}
+.rd-fare-action{grid-column:1/-1}
+#ride .rd-fare-action .btn{margin-top:12px}
+.rd-fare{display:grid;gap:8px;margin-top:12px;padding:12px 14px;border:1px solid #dcefef;border-radius:14px;background:#f8fbfb}
+.rd-fare-error{border-color:#f0caca;background:#fff8f8}
+.rd-fare-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.rd-fare-head>b,.rd-fare>b{font-size:14px;color:var(--deep)}
+.rd-fare small{font-size:11px;line-height:1.45;color:var(--mut)}
+.rd-fare-bands{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.rd-fare-bands>div{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;padding:7px 9px;border-radius:10px;background:#fff}
+.rd-fare-bands>div>small:first-child{grid-column:1/-1}
+.rd-fare-bands>div b{font-size:13px;color:var(--green);white-space:nowrap}
+.tc-route-pair{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1.3fr);gap:8px;align-items:start}
+.tc-route-pair>span{display:grid;gap:2px;min-width:0}
+.tc-route-pair>span>small{font-size:9px;letter-spacing:.8px;color:var(--mut);font-weight:700}
+.tc-route-pair>span>b{font-size:13px;overflow-wrap:anywhere}
+.tc-route-pair>i{font-style:normal;color:var(--teal);font-weight:700;padding-top:14px}
+.tc-side .tc-fare-label{font-size:9px;font-weight:700;letter-spacing:.7px;color:var(--mut)}
+.route-stops{min-width:100px}
+.route-stops summary,.route-fare summary{cursor:pointer;color:var(--teal);font-weight:700;font-size:12px}
+.route-stops ul,.route-fare ul{margin:6px 0 0;padding-left:17px;white-space:normal;line-height:1.55}
+.route-fare ul{min-width:220px}
+.route-stops li{padding:1px 0}
 .rd-sec{padding:12px 4px 10px}
 .tlist{display:grid;gap:12px}
 .tcard{display:grid;grid-template-columns:88px 1fr auto;gap:14px;align-items:center;background:#fff;border-radius:18px;padding:16px;box-shadow:var(--sh);transition:.15s}.tcard:hover{transform:translateY(-2px)}
 .tc-time{text-align:center;background:linear-gradient(160deg,#3f8f9f,#27566f);color:#fff;border-radius:14px;padding:12px 6px}.tc-time b{display:block;font-size:15px;line-height:1.15;white-space:nowrap}.tc-time small{font-size:11px;opacity:.85}
 .tc-main{display:grid;gap:5px;min-width:0}.tc-main .chip{justify-self:start;margin-top:2px}
-.tc-route{font-weight:700;font-size:15px}.tc-route span{color:var(--teal)}
 .tc-veh{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut);min-width:0}.tc-veh span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tc-veh .ic{width:15px;height:15px}
 .tc-side{display:grid;gap:2px;justify-items:end;text-align:right}.tc-side b{font-size:22px;color:var(--green);letter-spacing:-.4px}.tc-side small{font-size:11.5px;color:var(--mut)}
 .bk-btn{margin-top:8px;height:38px;padding:0 22px;border:0;border-radius:11px;background:linear-gradient(135deg,#3f8f9f,#2c6f88);color:#fff;font:700 13px Inter,sans-serif;cursor:pointer;box-shadow:0 6px 14px #2c6f8840}
 .bk-btn:disabled{background:#cfdada;box-shadow:none;cursor:not-allowed}
 @media(max-width:520px){.tcard{grid-template-columns:80px 1fr}.tc-time b{font-size:14px}.tc-side{grid-column:1/-1;display:flex;align-items:center;gap:8px;text-align:left;border-top:1px dashed var(--line);padding-top:12px}.tc-side b{font-size:20px}.bk-btn{margin:0 0 0 auto}}
+@media(max-width:520px){.rd-fields{grid-template-columns:1fr}.rd-fare-wrap{grid-column:auto}.rd-fare-head{align-items:flex-start;flex-direction:column;gap:2px}.tc-route-pair{grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr);gap:5px}}
+@media(max-width:520px){.available-driver-head{align-items:flex-start}.available-driver-info{padding-top:2px}}
 
 /* --- dialog + toast --- */
 .dlg{position:fixed;inset:0;background:#10222c80;backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:18px;z-index:2000}.dlg.on{display:flex;animation:in .2s ease}
@@ -456,6 +574,11 @@ label{font-size:12px;letter-spacing:.3px}
 .ghost.call{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
 .bk-rider{display:flex;gap:6px;align-items:center;margin-top:4px}.bk-rider .ic{width:14px;height:14px}.bk-rider a{color:var(--teal);font-weight:700}
 .tk2-foot span{flex:1;min-width:0}.tk2-foot .mini{margin:0 0 0 auto;flex:none}
+.contact-edit{display:grid;gap:7px;padding:12px 0;border-top:1px solid var(--line)}
+.contact-edit label{margin:0;font-size:12px;font-weight:700}
+.contact-edit input{max-width:360px}
+.contact-edit small{color:var(--mut);font-size:11px}
+.contact-edit .mini{justify-self:start;margin:0}
 
 /* --- account sections (click to unfold) --- */
 .acd{background:#fff;border-radius:20px;box-shadow:var(--sh);margin-bottom:12px;overflow:hidden;transition:box-shadow .25s}
@@ -639,12 +762,12 @@ option{color:var(--ink);background:#fff}
 </style></head><body><div id="app"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="lgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#58b4a6"/><stop offset="1" stop-color="#2f6f8f"/></linearGradient><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></symbol><symbol id="i-id" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 5.5-1.5 6 0M14 10h4M14 14h4"/></symbol><symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V5l8-2v18M12 9h8v12M4 21h16M8 9h.01M8 13h.01M8 17h.01M16 13h.01M16 17h.01"/></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol></defs><symbol id="lg" viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="url(#lgg)"/><path d="M12 34V17l12 12 12-12v17" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="17" r="3.6" fill="#fff"/><circle cx="36" cy="17" r="3.6" fill="#fff"/><circle cx="24" cy="29" r="3.6" fill="#bff0dc" stroke="#2f6f8f" stroke-width="2"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol><symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol><symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol><symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 11v2M13 17v2"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol><symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 13h20"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10M10 20v-6h4v6"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-swap" viewBox="0 0 24 24"><path d="m3 16 4 4 4-4M7 20V4M21 8l-4-4-4 4M17 4v16"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-nav" viewBox="0 0 24 24"><path d="m3 11 19-9-9 19-2-8Z"/></symbol><symbol id="i-bus" viewBox="0 0 24 24"><path d="M4 18V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v11M4 18h16M7 18v2M17 18v2M4 12h16M8 4v8M16 4v8"/><circle cx="7.5" cy="15" r=".8" fill="currentColor"/><circle cx="16.5" cy="15" r=".8" fill="currentColor"/></symbol><symbol id="i-train" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 21l2-4M16 21l-2-4"/><circle cx="8.5" cy="14" r=".8" fill="currentColor"/><circle cx="15.5" cy="14" r=".8" fill="currentColor"/></symbol><symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.7"/><path d="m10 21 1.7-6.5L9 12l2-4.5 3 1.5 2 3 3 .5M12 15l3 2v4"/></symbol><symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></symbol><symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol><symbol id="i-no" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/></symbol><symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14a5 5 0 0 1 5 5"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9Z"/></symbol></svg>
 
 <section class="s on" id="role"><div class="rbg"><svg viewBox="0 0 430 932" preserveAspectRatio="xMidYMid slice" fill="none"><path stroke="#fff" stroke-opacity=".28" stroke-width="10" d="M-20 200L450 120M-20 480L450 380M-20 760L450 650M90-20L40 950M260-20L210 950M400-20L360 950"/><polyline points="-10,820 110,735 262,560 378,425 450,330" stroke="#8fe0c0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g fill="#fff" stroke="#8fe0c0" stroke-width="4"><circle cx="110" cy="735" r="8"/><circle cx="262" cy="560" r="8"/><circle cx="378" cy="425" r="8"/></g></svg></div>
-<div class="rin"><div class="rlogo"><svg class="lg"><use href="#lg"/></svg></div><h1>MATI CITY TRANSIT</h1><p class="rsub">PUBLIC TRANSPORTATION SYSTEM</p><p class="rtag">Plan trips, track your ride and carry your tickets, all around Mati City.</p>
+<div class="rin"><div class="rlogo"><svg class="lg"><use href="#lg"/></svg></div><h1>MATI CITY TRANSIT</h1><p class="rsub">PUBLIC TRANSPORTATION SYSTEM</p><p class="rtag">Plan trips, book a ride and track your ride all around Mati City.</p>
 <div class="rcards"><button class="rc2" onclick="enter('client')"><span class="ri"><svg class="ic"><use href="#i-user"/></svg></span><span><b>Client</b><small>Plan journeys and buy tickets</small></span><em>›</em></button><button class="rc2" onclick="enter('driver')"><span class="ri"><svg class="ic"><use href="#i-bus"/></svg></span><span><b>Driver / Operator</b><small>Register your vehicle</small></span><em>›</em></button></div></div>
 <div class="ft">© 2026 Mati City Public Transportation System</div></section>
 
 <section class="s" id="login"><div class="hero"><button class="back" onclick="go('role')"><svg class="ic"><use href="#i-left"/></svg> Back</button><button class="back h" onclick="go('role')"><svg class="ic"><use href="#i-home"/></svg> Home</button><div class="top"><div class="logo"><svg class="lg"><use href="#lg"/></svg></div><div>MATI CITY TRANSIT<small>PUBLIC TRANSPORTATION SYSTEM</small></div></div><h2>Welcome Aboard!</h2><p>Your journey around Mati City starts here.</p></div>
-<div class="panel"><h3>Sign In</h3><div class="sub">Enter your account details to continue.</div><label>Email Address</label><input id="le" placeholder="Enter your email"><label>Password</label><input id="lp" type="password" placeholder="Enter your password">
+<div class="panel"><h3>Sign In</h3><div class="sub">Enter your account details to continue. Administrator accounts are detected automatically.</div><label>Email Address</label><input id="le" placeholder="Enter your email"><label>Password</label><input id="lp" type="password" placeholder="Enter your password">
 <div class="row" style="margin-top:12px;font-size:12px"><span><input type="checkbox" id="lr" style="width:auto;height:auto"> Remember me</span><button class="lnk" onclick="alert('Password reset: connect your email backend here.')">Forgot Password?</button></div>
 <div class="err" id="le_err"></div><button class="btn" onclick="login(ROLE)">LOGIN TO ACCOUNT</button><div class="c">Don’t have an account? <button class="lnk" onclick="go('register')">Register here</button></div></div><div class="ft">© 2026 Mati City Public Transportation System</div></section>
 
@@ -658,14 +781,10 @@ option{color:var(--ink);background:#fff}
 <button class="btn" onclick="reg(ROLE)">CREATE ACCOUNT</button><div class="c">Already have an account? <button class="lnk" onclick="go('login')">Login here</button></div></div></section>
 
 <section class="s" id="skey"><div class="hero"><div class="top"><div class="logo"><svg class="lg"><use href="#lg"/></svg></div><div>MATI CITY TRANSIT<small>STAFF ACCESS</small></div></div><h2>Staff Access</h2><p>Enter the staff access key to continue.</p></div><div class="panel"><label>Access key</label><input id="sk" type="password" placeholder="Staff access key" onkeydown="if(event.key==='Enter')skeyGo()"><div class="err" id="sk_err"></div><button class="btn" onclick="skeyGo()">CONTINUE</button></div></section>
-<section class="s" id="alogin"><div class="hero"><button class="back" onclick="go('role')"><svg class="ic"><use href="#i-left"/></svg> Back</button><button class="back h" onclick="go('role')"><svg class="ic"><use href="#i-home"/></svg> Home</button><div class="top"><div class="logo"><svg class="lg"><use href="#lg"/></svg></div><div>MATI CITY TRANSIT<small>ADMINISTRATION PORTAL</small></div></div><h2>Administrator Login</h2><p>Authorized personnel only. Please sign in to manage the transportation system</p></div>
-<div class="panel"><h3>Welcome, Administrator!</h3><label>Admin Email / Username</label><input id="ae" placeholder="Enter admin email or username"><label>Password</label><input id="ap" type="password" placeholder="Enter your password"><div class="err" id="ae_err"></div>
-<button class="btn" onclick="login('admin')">ADMIN LOGIN</button><div class="c">Not registered as an administrator? <button class="lnk" onclick="go('aregister')">Register here</button></div></div></section>
-
-<section class="s" id="aregister"><div class="hero"><button class="back" onclick="go('alogin')"><svg class="ic"><use href="#i-left"/></svg> Back</button><button class="back h" onclick="go('role')"><svg class="ic"><use href="#i-home"/></svg> Home</button><div class="top"><div class="logo"><svg class="lg"><use href="#lg"/></svg></div><div>MATI CITY TRANSIT<small>ADMINISTRATION PORTAL</small></div></div><h2>Admin Registration</h2><p>Register an authorized system administrator.</p></div>
+<section class="s" id="aregister"><div class="hero"><button class="back" onclick="go('login')"><svg class="ic"><use href="#i-left"/></svg> Back</button><button class="back h" onclick="go('role')"><svg class="ic"><use href="#i-home"/></svg> Home</button><div class="top"><div class="logo"><svg class="lg"><use href="#lg"/></svg></div><div>MATI CITY TRANSIT<small>ADMINISTRATION PORTAL</small></div></div><h2>Admin Registration</h2><p>Register an authorized system administrator.</p></div>
 <div class="panel"><h3>Administrator Information</h3><label>Complete Name</label><input id="an" placeholder="Enter complete name"><label>Email Address</label><input id="aem" placeholder="Enter official email address"><label>Contact Number</label><input id="ac" placeholder="09XX XXX XXXX">
 <label>Password</label><input id="aw" type="password" placeholder="Create a password"><label>Confirm Password</label><input id="aw2" type="password" placeholder="Confirm your password"><label>Administrator invitation code</label><input id="aic" placeholder="Enter invitation code">
-<label style="font-weight:400"><input type="checkbox" id="at" style="width:auto;height:auto"> I confirm that I am authorized to register as a system administrator.</label><div class="err" id="a_err"></div><button class="btn" onclick="reg('admin')">SUBMIT REGISTRATION</button><div class="c">Already have an administrator account? <button class="lnk" onclick="go('alogin')">Login here</button></div></div></section>
+<label style="font-weight:400"><input type="checkbox" id="at" style="width:auto;height:auto"> I confirm that I am authorized to register as a system administrator.</label><div class="err" id="a_err"></div><button class="btn" onclick="reg('admin')">SUBMIT REGISTRATION</button><div class="c">Already have an administrator account? <button class="lnk" onclick="go('login')">Login here</button></div></div></section>
 
 <section class="s" id="home"><header class="ph"><div><h1 id="greet">Good morning</h1><small id="dt"></small></div>
 <div class="notif-wrap"><button class="ib" id="bellBtn" onclick="toggleNotes()" aria-label="Notifications" aria-expanded="false" aria-controls="npanel"><svg class="ic"><use href="#i-bell"/></svg><span class="nbadge" id="nbadge" hidden>0</span></button>
@@ -676,7 +795,7 @@ option{color:var(--ink);background:#fff}
 <div class="map" id="map1"><div class="pill"><span class="dot"></span>Live transit</div><button class="rc" onclick="locate()"><svg class="ic"><use href="#i-locate"/></svg></button></div>
 <div class="sec"><h2>Near you</h2><span id="nearArea"><i class="dot"></i>Locating…</span></div><div id="near"></div></section>
 
-<section class="s" id="ride"><header class="ph"><div><h1>Book a ride</h1><small>Reserve a seat on a scheduled trip</small></div></header><div id="rpane" class="pg"></div></section>
+<section class="s" id="ride"><header class="ph"><div><h1>Book a ride</h1><small>Search Mati locations, estimate fares, and find available drivers</small></div></header><div id="rpane" class="pg"></div></section>
 <section class="s" id="plan"><header class="ph"><div><h1>Plan a journey</h1><small>Find the quickest road route across Mati City</small></div></header>
 <div class="pl-card"><div class="pl-fields"><div class="pl-line"><i class="pl-dot"></i><i class="pl-stem"></i><i class="pl-pin"></i></div><div class="pl-inputs"><input id="from" placeholder="Current location" autocomplete="off" onkeydown="if(event.key==='Enter')search()"><input id="to" placeholder="Where to?" autocomplete="off" onkeydown="if(event.key==='Enter')search()"></div><button class="pl-swap" onclick="swap()" title="Swap" aria-label="Swap origin and destination"><svg class="ic"><use href="#i-swap"/></svg></button></div>
 <div class="pl-meta"><span><svg class="ic"><use href="#i-clock"/></svg> Leave now</span><span>By road · OpenStreetMap</span></div>
@@ -690,13 +809,18 @@ option{color:var(--ink);background:#fff}
 
 <section class="s" id="account"><header class="ph"><div><h1>Account</h1><small>Your profile, complaints and activity</small></div></header><div class="ac-grid"><aside class="ac-side"><div id="acc"></div><div class="stats" id="acstats"></div></aside><div id="acct2" class="ac-main"></div></div></section>
 
-<section class="s" id="driver"><aside class="role-sidebar"><div class="nv-brand"><div class="logo"><svg class="lg"><use href="#lg"/></svg></div><div class="nv-bt"><b>Mati City Transit</b><small>Driver &amp; Operator</small></div></div><div class="nv-items adm-tabs" id="dtabs"></div><div class="nv-foot"><div class="nv-user"><span class="nv-av" id="dav">U</span><span class="nv-un"><b id="dnm">Account</b><small id="dml"></small></span></div></div></aside><main class="adm-main"><div id="dpane"></div></main></section>
+<section class="s" id="driver"><aside class="role-sidebar"><div class="nv-brand"><div class="logo"><svg class="lg"><use href="#lg"/></svg></div><div class="nv-bt"><b>Mati City Transit</b><small>Driver &amp; Operator</small></div></div><div class="nv-items adm-tabs" id="dtabs"></div><div class="nv-foot"><div class="nv-user"><span class="nv-av" id="dav">U</span><span class="nv-un"><b id="dnm">Account</b><small id="dml"></small></span></div></div></aside><main class="adm-main">
+<div class="driver-notif-toolbar"><div class="notif-wrap" id="driverNotifWrap"><button class="ib" id="driverBellBtn" onclick="toggleDriverNotes()" aria-label="Driver notifications" aria-expanded="false" aria-controls="driverNpanel"><svg class="ic"><use href="#i-bell"/></svg><span class="nbadge" id="driverNbadge" hidden>0</span></button>
+<div class="npanel" id="driverNpanel" role="region" aria-label="Driver notifications" hidden><div class="npanel-head"><h3>Notifications</h3><button class="modal-x" onclick="closeDriverNotes()" aria-label="Close">×</button></div><div class="npanel-list" id="driverNlist"></div><div class="npanel-foot"><button class="lnk" onclick="driverReadAll()">Mark all read</button></div></div></div><button class="driver-profile-btn" id="driverProfileBtn" onclick="dash('profile')" aria-label="Open your profile" title="Profile"><span>D</span></button></div>
+<div id="dpane"></div></main></section>
 <section class="s" id="admin"><aside class="role-sidebar"><div class="nv-brand"><div class="logo"><svg class="lg"><use href="#lg"/></svg></div><div class="nv-bt"><b>Mati City Transit</b><small>Admin Dashboard</small></div></div><div class="nv-items adm-tabs" id="atabs"></div><div class="nv-foot"><div class="nv-user"><span class="nv-av" id="aav">U</span><span class="nv-un"><b id="anm">Account</b><small id="aml"></small></span></div></div></aside>
 <main class="adm-main"><div class="adm-top"><div><h1 id="atitle">Overview</h1><small id="asub"></small></div><span id="ame" class="who"></span></div><div id="apane"></div></main></section>
 
 <nav id="nav0"><div class="nv-brand"><div class="logo"><svg class="lg"><use href="#lg"/></svg></div><div class="nv-bt"><b>Mati City Transit</b><small>Commuter</small></div></div><div class="nv-items"><button data-g="home"><i><svg class="ic"><use href="#i-pin"/></svg></i>Nearby</button><button data-g="plan"><i><svg class="ic"><use href="#i-route"/></svg></i>Plan</button><button data-g="ride"><i><svg class="ic"><use href="#i-bus"/></svg></i>Ride</button><button data-g="tickets"><i><svg class="ic"><use href="#i-ticket"/></svg></i>Bookings</button><button data-g="account"><i><svg class="ic"><use href="#i-user"/></svg></i>Account</button></div><div class="nv-foot"><div class="nv-user"><span class="nv-av" id="nvav">U</span><span class="nv-un"><b id="nvname">Guest</b><small id="nvmail"></small></span></div></div></nav>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="./mati-osm-places.js"></script>
+<script src="./driver-fares.js"></script>
 <script src="./app.js"></script>
 <style>
 /* Shared commuter-style left navigation for Driver and Admin */
@@ -724,5 +848,321 @@ option{color:var(--ink);background:#fff}
  .role-sidebar .nv-items button i{width:auto;height:24px}
  #driver.on,#admin.on{padding:0 0 84px!important}
  #driver .adm-main,#admin .adm-main{padding:20px 16px 30px!important}
+}
+
+@media(min-width:900px){
+ :root{--navw:110px}
+ nav.on{
+   width:110px!important;
+   padding:18px 8px!important;
+   background:linear-gradient(180deg,#3c9aab 0%,#2e788f 48%,#234e62 100%)!important;
+   border-right:0!important;
+ }
+ nav.on .nv-brand{justify-self:center!important;align-self:start!important;padding:0!important}
+ nav.on .nv-brand .nv-bt{display:none!important}
+ nav.on .nv-brand .logo{width:48px;height:48px;border-radius:16px}
+ nav.on .nv-items{width:100%;margin-top:20px!important;align-self:start!important;gap:8px!important}
+ nav.on .nv-items button{
+   min-height:68px;
+   height:68px;
+   display:flex!important;
+   flex-direction:column!important;
+   align-items:center!important;
+   justify-content:center!important;
+   gap:5px!important;
+   width:94px!important;
+   margin:0 auto;
+   padding:7px 4px!important;
+   border-radius:16px;
+   color:#fff!important;
+   font-size:12px!important;
+   line-height:1.1;
+   text-align:center!important;
+ }
+ nav.on .nv-items button i{
+   width:42px!important;
+   height:40px!important;
+   margin:0!important;
+   border-radius:13px;
+   background:rgba(255,255,255,.16)!important;
+   color:#fff!important;
+ }
+ nav.on .nv-items button.a{background:rgba(255,255,255,.16)!important;box-shadow:none!important;color:#fff!important}
+ nav.on .nv-items button.a i{background:#fff!important;color:#27566f!important}
+ nav.on .nv-items button.a::after{display:none}
+ nav.on .nv-foot{display:none!important}
+ #app:has(#nav0.on){padding-left:110px!important}
+
+ .role-sidebar{
+   width:110px!important;
+   padding:18px 8px!important;
+   gap:14px!important;
+   background:linear-gradient(180deg,#3c9aab 0%,#2e788f 48%,#234e62 100%)!important;
+   color:#fff!important;
+   border-right:0!important;
+ }
+ .role-sidebar .nv-brand{justify-content:center;padding:0!important}
+ .role-sidebar .nv-brand .nv-bt{display:none!important}
+ .role-sidebar .logo{width:48px;height:48px;border-radius:16px}
+ .role-sidebar .nv-items{gap:7px!important}
+ #driver .role-sidebar .nv-items{margin-top:32px!important}
+ .role-sidebar .nv-items button{
+   min-height:68px;
+   height:68px;
+   flex-direction:column!important;
+   align-items:center!important;
+   justify-content:center!important;
+   gap:5px!important;
+   width:94px;
+   margin:0 auto;
+   padding:7px 4px!important;
+   border-radius:16px;
+   background:transparent!important;
+   color:#fff!important;
+   font-size:12px!important;
+   line-height:1.1;
+   text-align:center!important;
+ }
+ .role-sidebar .nv-items button i{width:42px!important;height:40px!important;margin:0!important;border-radius:13px;background:rgba(255,255,255,.16)!important}
+ .role-sidebar .nv-items button.a{background:rgba(255,255,255,.16)!important;color:#fff!important}
+ .role-sidebar .nv-items button.a i{background:#fff!important;color:#27566f!important}
+ .role-sidebar .nv-foot{display:none!important}
+ #driver.on,#admin.on{padding-left:110px!important}
+ #driver .adm-main,#admin .adm-main{padding:28px 36px!important}
+}
+
+@media(max-width:899px){
+ .role-sidebar .nv-items button i{background:transparent!important}
+}
+
+.qa-list{display:grid;gap:8px}
+.qa-btn{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:1.5px solid #e3eded;background:#f8fbfb;border-radius:14px;cursor:pointer;font:600 14px Inter,sans-serif;color:var(--ink);text-align:left;transition:.15s}
+.qa-btn:hover{border-color:var(--teal);background:#eef7f6}
+.qa-btn i{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:linear-gradient(135deg,#3f8f9f,#27566f);color:#fff;font-style:normal;flex:none}
+.qa-btn i .ic{width:19px;height:19px}
+/* Driver + Admin sidebars: pixel-match the client sidebar */
+@media(min-width:900px){
+ .role-sidebar .nv-items button i{flex:none;height:36px!important;min-height:36px}
+ .role-sidebar .nv-items button.a::after{display:none}
+ .role-sidebar{gap:0!important}
+ .role-sidebar .nv-items{gap:8px!important}
+ #driver .role-sidebar .nv-items,#admin .role-sidebar .nv-items{margin-top:20px!important}
+}
+/* Driver profile sheet (Uber-style) */
+.avd-open{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
+button.available-driver-avatar{border:0;padding:0;cursor:pointer;overflow:hidden;transition:transform .15s,box-shadow .15s}
+button.available-driver-avatar:hover{transform:scale(1.05);box-shadow:0 8px 20px #2f6f8f40}
+button.available-driver-avatar img{width:100%;height:100%;object-fit:cover}
+.avd-name b{border-bottom:1.5px solid transparent;transition:.15s}.avd-name:hover b{border-bottom-color:currentColor}
+.avd-open:focus-visible{outline:3px solid #2f7f9566;outline-offset:2px;border-radius:12px}
+.dlg-box.drv-sheet{padding:0;max-width:430px;border-radius:28px;overflow:hidden;display:flex;flex-direction:column;max-height:min(90vh,780px);animation:drvPop .22s ease}
+.drv-top{position:relative;text-align:center;padding:12px 20px 16px;background:radial-gradient(circle at 50% -30%,#cfe9ea 0,#fff 70%);flex:none}
+.drv-grab{display:none;width:44px;height:5px;border-radius:5px;background:#c9d6d8;margin:0 auto 6px}
+.drv-x{position:absolute;right:14px;top:14px;width:36px;height:36px;border:0;border-radius:50%;background:#ffffffd9;color:var(--ink);font-size:22px;line-height:1;cursor:pointer;box-shadow:0 2px 8px #0002}
+.drv-photo-wrap{position:relative;width:112px;margin:14px auto 0}
+.drv-photo{width:112px;height:112px;border-radius:50%;background:linear-gradient(135deg,#3f8f9f,#27566f);color:#fff;font:700 44px Inter,sans-serif;display:grid;place-items:center;border:4px solid #fff;box-shadow:0 12px 30px #2f6f8f45;overflow:hidden}
+.drv-photo img{width:100%;height:100%;object-fit:cover}
+.drv-online{position:absolute;right:6px;bottom:8px;width:22px;height:22px;border-radius:50%;background:#2fb67c;border:3.5px solid #fff}
+.drv-name{font-size:24px;font-weight:800;letter-spacing:-.5px;margin-top:14px}
+.drv-rate{display:inline-flex;align-items:center;gap:6px;background:#17333f;color:#fff;border-radius:20px;padding:6px 14px;font-weight:700;font-size:14px;margin-top:8px}
+.drv-rate span{color:#ffc94d}.drv-rate small{font-weight:500;color:#ffffffb8;font-size:12px}
+.drv-sub{color:#2a7a5d;font-weight:600;font-size:13px;margin-top:8px}
+.drv-body{overflow:auto;padding:0 20px 8px;flex:1;min-height:0}
+.drv-stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:4px 0 6px}
+.drv-stats div{text-align:center;padding:13px 4px}.drv-stats div+div{border-left:1px solid var(--line)}
+.drv-stats b{display:block;font-size:20px;letter-spacing:-.3px}.drv-stats small{color:var(--mut);font-size:11.5px}
+.drv-sec h4{font:700 11px Inter,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
+.drv-row{display:flex;align-items:center;gap:12px;padding:8px 0}.drv-row small{display:block;color:var(--mut);font-size:11.5px}.drv-row b{font-size:14px}
+.drv-ic{width:36px;height:36px;border-radius:12px;background:#eef7f6;color:var(--teal);display:grid;place-items:center;flex:none}
+.drv-areas{display:flex;flex-wrap:wrap;gap:6px}.drv-areas span{background:#eef7f6;color:var(--deep);border-radius:20px;padding:6px 12px;font-size:12.5px;font-weight:600}
+.drv-review{padding:12px 0;border-top:1px solid var(--line)}.drv-review:first-of-type{border-top:0;padding-top:4px}
+.drv-review>div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px}
+.drv-stars{color:#f5a623;letter-spacing:1px;font-size:13px}.drv-stars i{font-style:normal;color:#d9e2e3}
+.drv-review p{color:#41545c;font-size:13.5px;line-height:1.5;margin-top:4px}
+.drv-none{color:var(--mut)}
+.drv-foot{flex:none;padding:12px 20px calc(16px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:#fff}
+.drv-foot .btn{margin:0;height:54px;font-size:15.5px;border-radius:16px}.drv-hint{display:block;text-align:center;color:var(--mut);font-size:12.5px;margin-bottom:8px}
+@keyframes drvPop{from{transform:translateY(12px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+@keyframes drvSheet{from{transform:translateY(100%)}to{transform:none}}
+@media(max-width:520px){.dlg-box.drv-sheet{max-width:none;border-radius:28px 28px 0 0;max-height:92vh;animation:drvSheet .3s cubic-bezier(.2,.8,.2,1)}.drv-grab{display:block}.drv-x{top:12px}}
+@media(prefers-reduced-motion:reduce){.dlg-box.drv-sheet{animation:none}}
+/* Driver: profile avatar beside the bell + revenue dashboard */
+#driver .driver-notif-toolbar{display:flex;align-items:center;gap:10px}
+.driver-profile-btn{width:42px;height:42px;border-radius:50%;padding:0;border:2px solid #fff;background:linear-gradient(135deg,#3f8f9f,#27566f);color:#fff;font:700 17px Inter,sans-serif;display:grid;place-items:center;overflow:hidden;cursor:pointer;box-shadow:0 0 0 1px var(--line),var(--sh);transition:transform .15s,box-shadow .15s}
+.driver-profile-btn img{width:100%;height:100%;object-fit:cover;display:block}
+.driver-profile-btn:hover{transform:scale(1.07)}
+.driver-profile-btn.on{box-shadow:0 0 0 3px #2f7f9577,var(--sh)}
+.driver-profile-btn:focus-visible,#driver .driver-notif-toolbar .ib:focus-visible{outline:3px solid #2f7f9566;outline-offset:2px}
+.rev-box{padding:22px}
+.rev-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.rev-head small{display:block;color:var(--mut);font-size:12px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700}
+.rev-total{display:block;font-size:40px;letter-spacing:-1.2px;line-height:1.1;margin:6px 0 2px;color:var(--ink)}
+.rev-date{color:var(--mut);font-size:13px}
+.rev-split{display:grid;gap:8px;font-size:13px;color:var(--mut)}
+.rev-split span{display:flex;align-items:center;gap:8px}.rev-split b{color:var(--ink);margin-left:auto;padding-left:14px}
+.rev-split i{width:10px;height:10px;border-radius:50%;background:#3f8f9f;flex:none}.rev-split i.od{background:#f0b259}
+.rev-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;height:150px;align-items:end;margin-top:20px}
+.rev-col{display:grid;grid-template-rows:16px 1fr 18px;height:100%;align-items:end;justify-items:center;gap:4px;min-width:0}
+.rev-val{font-size:10.5px;font-weight:700;color:var(--mut);white-space:nowrap}
+.rev-bar{width:100%;max-width:44px;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,#9fd0d6,#6fb0ba);align-self:end;transition:height .4s ease}
+.rev-col.today .rev-bar{background:linear-gradient(180deg,#3f8f9f,#27566f)}.rev-col.today .rev-val{color:var(--deep)}
+.rev-col small{font-size:11.5px;color:var(--mut)}.rev-col.today small{color:var(--deep);font-weight:700}
+.rev-note{color:var(--mut);font-size:12px;margin-top:14px}
+@media(max-width:520px){#driver .op-t b{white-space:normal;overflow:visible}}
+@media(max-width:520px){.rev-total{font-size:34px}.rev-chart{height:130px;gap:5px}.rev-val{font-size:9px}}
+/* ===== Professional desktop layout: one page width, consistent headers, two-column grids ===== */
+:root{--page-max:1240px;--gutter:40px;--card-line:#e4ecec;--card-shadow:0 1px 2px #10222c0a,0 10px 28px #10222c0d}
+@media(min-width:900px){
+ /* same content width and gutters on every page, every role */
+ #app:has(#nav0.on) .s:not(#driver):not(#admin){width:100%;max-width:var(--page-max)!important;margin-left:auto!important;margin-right:auto!important;padding-left:var(--gutter)!important;padding-right:var(--gutter)!important;padding-bottom:56px!important}
+ .adm-main{max-width:var(--page-max)!important;width:100%;margin:0 auto!important;padding:28px var(--gutter) 56px!important;position:relative;box-sizing:border-box}
+ /* page headers */
+ header.ph,.adm-top{padding:30px 0 22px;margin:0}
+ .adm-top{padding-top:4px}
+ header.ph h1,.adm-top h1{font-size:28px;letter-spacing:-.6px;line-height:1.15}
+ header.ph small,.adm-top small{font-size:13.5px;margin-top:4px}
+ /* crisper cards */
+ .box,.cd2,.kpi,.acd,.vc2,.tk2,.available-driver,.tcard{border:1px solid var(--card-line);box-shadow:var(--card-shadow)}
+ .adm-main .box,.adm-main .kpi,.adm-main .vc2{border-radius:18px}
+ /* top-right tools (bell + avatar) line up with the page header */
+ #driver .driver-notif-toolbar{position:absolute!important;top:26px;right:var(--gutter);margin:0;z-index:5}
+ #driver .adm-top{padding-right:140px}
+ #admin .adm-top .who{align-self:center}
+}
+@media(min-width:1100px){
+ /* Client: Ride = planner | drivers */
+ #rpane .rd-cols{display:grid;grid-template-columns:minmax(380px,440px) minmax(0,1fr);gap:28px;align-items:start}
+ #rpane .rd-left{position:sticky;top:18px}
+ #rpane .rd-right .rd-sec{padding-top:0}
+ #rpane .available-driver-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;align-items:start}
+ #rpane .available-driver{margin:0}
+ /* Client: Bookings = ride requests | trip bookings */
+ #bklist:has(.ride-requests-section){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+ #bklist .ride-requests-section{margin:0}
+ /* Client: Account = profile | sections */
+ .ac-grid{display:grid!important;grid-template-columns:minmax(300px,360px) minmax(0,1fr)!important;gap:28px!important;align-items:start}
+ .ac-side{position:sticky;top:18px;display:block!important}
+ .ac-side .profile{margin:0 0 14px!important}
+ .ac-side .stats{margin:0!important}
+ /* Driver Dashboard = revenue | availability + requests */
+ .dash-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:24px;align-items:start}
+ .dash-main>.box:first-child,.dash-side>.box:first-child{margin-top:0}
+ .dash-main .kpis{margin-bottom:0}
+ .dash-side .box{margin-bottom:18px}
+ /* Driver: Vehicles grid, Location side-by-side */
+ #dpane:has(> .vc2){display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:18px;align-items:start}
+ #dpane:has(> .vc2)>.adm-top{grid-column:1/-1}
+ #dpane:has(> .vc2) .vc2{margin:0}
+ #dpane:has(> .dloc-box){display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
+ #dpane:has(> .dloc-box)>.adm-top{grid-column:1/-1}
+ #dpane:has(> .dloc-box)>.box{margin:0}
+ /* Driver profile / client account lists don't need the full width */
+ #dpane:has(.acd){max-width:860px}
+}
+.note-copy{min-width:0}
+.note b,.note small,.note em{color:var(--ink)}
+.note small{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-height:34px}
+.note em{color:#111!important}
+.notification-modal em{display:block;color:#71828a;font-size:12px;margin-bottom:10px;font-style:normal}
+.notification-modal p{color:var(--ink);font-size:14.5px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.dloc-box h3,.dfare-box h3{margin-bottom:12px}
+.dloc-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dloc-fields label{display:grid;gap:6px;margin:0;color:var(--mut);font-weight:600}
+.dloc-fields input,.dloc-fields select{width:100%;height:46px;border:1.5px solid var(--line);border-radius:12px;background:#f8fbfb;padding:0 12px;color:var(--ink);font:500 14px Inter,sans-serif}
+.dloc-fields input:focus,.dloc-fields select:focus{outline:0;border-color:var(--teal);box-shadow:0 0 0 3px #2f7f9522}
+.dloc-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
+.dloc-actions .btn,.dloc-actions .ghost{display:flex;align-items:center;justify-content:center;gap:8px;width:auto;margin:0;padding:0 16px}
+.dloc-actions .btn{height:46px}
+.dloc-actions .ghost{height:46px}
+.dloc-actions .ic{width:17px;height:17px}
+.dloc-map{height:340px!important;margin:12px 0!important}
+.dloc-route{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 14px;margin:0 0 8px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);text-align:left;cursor:pointer}
+.dloc-route:hover,.dloc-route.best{border-color:var(--teal);background:#f4fafa}
+.dloc-route span{display:grid;gap:4px}.dloc-route small{color:var(--mut);font-size:12px}.dloc-route strong{white-space:nowrap;color:var(--deep)}
+.dloc-directions{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#f8fbfb}
+.dloc-summary{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.dloc-summary b{font-size:18px;color:var(--deep)}.dloc-summary span{font-size:12px;color:var(--mut)}
+.dloc-directions ol{margin:0;padding:0;list-style:none;max-height:300px;overflow:auto}
+.dloc-directions li{padding:9px 4px;border-top:1px solid var(--line);font-size:13px;font-weight:600}
+.dloc-directions li small{display:block;margin-top:3px;color:var(--mut);font-size:11.5px;font-weight:400}
+.dloc-start{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 0;text-decoration:none}
+.dloc-start .ic{width:17px;height:17px}
+.dloc-title{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.dloc-title h3{margin:0 0 3px}.dloc-title small{color:var(--mut)}
+.dloc-note{margin:12px 0;color:var(--mut);font-size:13px;line-height:1.5}
+.dloc-fare-fields{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.dloc-discount{display:flex;align-items:center;gap:8px;margin:14px 0;color:var(--ink);font-size:13px}
+.dloc-discount input{width:17px;height:17px;margin:0;accent-color:var(--teal)}
+.dFareEstimate{padding:14px 16px;margin:12px 0;border-radius:14px;background:#edf7f5;color:var(--deep)}
+.dFareEstimate b,.dFareEstimate small{display:block}.dFareEstimate b{font-size:18px}.dFareEstimate small,.dFareEstimate span{font-size:12.5px;color:var(--mut);line-height:1.5}
+.dFareTable-scroll{overflow:auto;max-height:430px;border:1px solid var(--line);border-radius:12px}
+.dFareTable table{width:100%;min-width:760px;margin:0;box-shadow:none;font-size:12px}
+.dFareTable th{position:sticky;top:0;background:#eaf2f2;color:var(--deep);z-index:1}
+.dFareTable td{vertical-align:top}
+.dFareTable tbody tr{cursor:pointer}.dFareTable tbody tr:hover,.dFareTable tbody tr.selected{background:#edf7f5}
+.dFareTable td small{display:block;color:var(--green);font-size:10px;white-space:nowrap}
+.dFareSource{display:block;margin-top:8px;color:var(--mut);font-size:11px}
+.admin-fare-matrices>p{margin:-4px 0 14px;color:var(--mut);font-size:13px;line-height:1.5}
+.admin-fare-origin{border-top:1px solid var(--line)}
+.admin-fare-origin summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 4px;cursor:pointer;color:var(--deep)}
+.admin-fare-origin summary small{color:var(--mut);font-size:11px;font-weight:400;text-align:right}
+.admin-fare-scroll{max-height:430px;overflow:auto;border:1px solid var(--line);border-radius:12px;margin-bottom:12px}
+.admin-fare-scroll table{min-width:760px;margin:0;box-shadow:none;font-size:12px}
+.admin-fare-scroll th{position:sticky;top:0;background:#eaf2f2;color:var(--deep);z-index:1}
+.admin-fare-scroll td{vertical-align:top}
+.admin-fare-scroll td small{display:block;color:var(--green);font-size:10px;white-space:nowrap}
+.admin-form-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.admin-form-details{padding:0}
+.admin-form-details summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;cursor:pointer;list-style:none;font-weight:700;color:var(--deep)}
+.admin-form-details summary::-webkit-details-marker{display:none}
+.admin-form-details summary::after{content:"+";display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#eef7f6;color:var(--teal);font-size:18px;line-height:1}
+.admin-form-details[open] summary{border-bottom:1px solid var(--line)}
+.admin-form-details[open] summary::after{content:"−"}
+.admin-form-details-body{padding:16px 18px 18px}
+.admin-profile-tabs{display:flex;flex-wrap:wrap;gap:8px;padding:6px;background:#fff;border-radius:16px;box-shadow:var(--sh);margin-bottom:16px;width:max-content;max-width:100%}
+.admin-profile-tabs button{border:0;border-radius:12px;padding:10px 18px;background:#f3f8f8;color:var(--mut);font:700 13px Inter,sans-serif;cursor:pointer}
+.admin-profile-tabs button.active{background:#dcefef;color:#27566f}
+@media(max-width:600px){
+ .dloc-fields{grid-template-columns:1fr}
+ .dloc-actions{justify-content:stretch}.dloc-actions button{flex:1}
+ .dloc-map{height:260px!important}
+ .dloc-title{align-items:flex-start}
+}
+@media(max-width:700px){.admin-form-list{grid-template-columns:1fr}}
+
+/* Keep the staff portals on the same responsive shell as the commuter app. */
+@media(min-width:900px){
+ .role-sidebar .nv-items::before{content:"MENU";display:block;font:700 11px Inter,sans-serif;letter-spacing:2.2px;color:#ffffff8f;padding:0 14px 10px}
+ #driver .role-sidebar .nv-items{margin-top:20px!important}
+ #driver .adm-main{max-width:820px!important;margin:0 auto!important;padding:28px clamp(32px,4vw,56px) 56px!important}
+ #admin .adm-main{max-width:1180px!important;margin:0 auto!important;padding:28px clamp(32px,4vw,56px) 56px!important}
+}
+@media(max-width:899px){
+ .role-sidebar{left:50%!important;transform:translateX(-50%);width:100%!important;max-width:430px!important;height:74px!important;padding:7px 10px!important;border-radius:22px 22px 0 0!important;background:#fffffff0!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 -6px 24px #14233214!important}
+ #driver.on,#admin.on{padding:0 0 90px!important}
+ #driver .adm-main,#admin .adm-main{max-width:100%!important;margin:0 auto!important;padding:20px 16px 30px!important}
+ .role-sidebar .nv-items button{background:transparent!important;color:var(--mut)!important}
+ .role-sidebar .nv-items button.a{background:transparent!important;color:#2f7f95!important}
+ .role-sidebar .nv-items button i{width:52px!important;height:40px!important;margin:0 auto 2px!important;border-radius:14px!important;background:transparent!important}
+ .role-sidebar .nv-items button.a i{background:#dcefef!important;color:#27566f!important}
+ #admin .role-sidebar .nv-items{justify-content:flex-start!important;gap:4px!important;overflow-x:auto!important;overflow-y:hidden!important;padding:0 8px!important;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+ #admin .role-sidebar .nv-items::-webkit-scrollbar{display:none}
+ #admin .role-sidebar .nv-items button{flex:0 0 58px!important;min-width:58px!important;min-height:62px!important;height:auto!important;padding:4px 1px!important;font-size:9px!important;line-height:1.1!important;white-space:normal!important;scroll-snap-align:center}
+ #admin .role-sidebar .nv-items button span{display:block;width:100%;max-width:100%;white-space:normal!important;overflow-wrap:anywhere}
+ #admin .role-sidebar .nv-items button i{width:34px!important;height:30px!important}
+}
+@media(max-width:520px){
+ #driver .adm-main .profile,#admin .adm-main .profile{margin:0 0 14px;gap:10px}
+ #driver .adm-main .profile,#admin .adm-main .profile{flex-wrap:wrap}
+ #driver .adm-main .profile>div:not(.av),#admin .adm-main .profile>div:not(.av){min-width:120px;flex:1 1 120px}
+ #driver .adm-main .profile .rolechip,#admin .adm-main .profile .rolechip{margin-left:64px}
+}
+.op-hero{background:#fff!important;color:var(--ink)!important;border:1px solid var(--line);box-shadow:var(--sh)!important}
+.op-av{background:#e3f1f1!important;color:#27566f!important}
+.op-t small{color:var(--mut)!important}
+.op-hero .rolechip{background:#e3f1f1!important;color:#27566f!important}
+/* layout overrides (must come after the earlier per-role width rules) */
+@media(min-width:900px){
+ #driver .adm-main,#admin .adm-main{max-width:var(--page-max)!important;width:100%;margin:0 auto!important;padding:28px var(--gutter) 56px!important}
+ #driver .driver-notif-toolbar{right:var(--gutter)!important}
 }
 </style>
