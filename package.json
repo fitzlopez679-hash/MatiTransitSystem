@@ -3,10 +3,10 @@
  "version": "1.0.0",
  "private": true,
  "scripts": {
-  "start": "node --disable-warning=ExperimentalWarning --env-file=.env server.js",
-  "migrate": "node --env-file=.env migrate.js",
-  "seed:demo-drivers": "node --env-file=.env seed-demo-drivers.js",
-  "test": "node --env-file=.env test-api.js"
+  "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server.js",
+  "migrate": "node --env-file-if-exists=.env migrate.js",
+  "seed:demo-drivers": "node --env-file-if-exists=.env seed-demo-drivers.js",
+  "test": "node --env-file-if-exists=.env test-api.js"
  },
  "dependencies": {
   "express": "^4.19.2",
