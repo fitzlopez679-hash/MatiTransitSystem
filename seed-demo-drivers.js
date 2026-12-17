@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const { DatabaseSync } = require('node:sqlite');
 const bcrypt = require('bcryptjs');
-
+  
 const db = new DatabaseSync(path.resolve(process.env.DB_FILE || 'mati.db'));
 db.exec('PRAGMA foreign_keys=ON;');
 db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
