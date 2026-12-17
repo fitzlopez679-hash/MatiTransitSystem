@@ -359,7 +359,6 @@ async function step(name, fn) { try { await fn(); pass++; } catch (e) { fail++; 
     await call('GET', 'admin/operators', null, adminTok);
     await call('GET', 'admin/trips', null, adminTok); ok('admin lists reachable');
   }); 
-
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();
