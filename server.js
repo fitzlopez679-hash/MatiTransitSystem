@@ -979,4 +979,4 @@ app.listen(PORT, HOST, () => {
   console.log('Mati City Transit running on http://localhost:' + PORT + (HOST === '127.0.0.1' ? ' (this computer only)' : ' (host ' + HOST + ')'));
   if (!STAFF_ACCESS_KEY) console.warn('WARNING: STAFF_ACCESS_KEY is not set. Anyone who can reach /staff can attempt an admin login.');
   if (ADMIN_INVITE_CODE === 'MATI-ADMIN-2026') console.warn('WARNING: change ADMIN_INVITE_CODE from the default before creating the first admin.');
-});
+}); 
