@@ -53,6 +53,7 @@ const DRIVER_FARE_MATRIX = [
       ['Dahican Beach', 45, 48, 50, 51]
     ]
   },
+  
   {
     id: 'north',
     label: 'Mati North Bound Terminal',
