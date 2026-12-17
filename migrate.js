@@ -74,5 +74,6 @@ for (const u of users) {
   }
 }
 
+
 db.close();
 console.log(`Done. ${migrated}/${users.length} account(s) migrated into the ERD schema.`);
