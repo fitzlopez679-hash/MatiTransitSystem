@@ -1,3 +1,4 @@
 node_modules
 .env
 mati.db*
+.vscode-upload.json
