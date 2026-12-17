@@ -9,11 +9,14 @@
   "test": "node --env-file=.env test-api.js"
  },
  "dependencies": {
-  "express": "^4.19.2",
   "bcryptjs": "^2.4.3",
+  "express": "^4.19.2",
   "jsonwebtoken": "^9.0.2"
  },
  "engines": {
   "node": ">=22.13"
+ },
+ "devDependencies": {
+  "@flydotio/dockerfile": "^0.7.16"
  }
 }
