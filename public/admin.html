@@ -180,6 +180,7 @@ footer{max-width:900px;margin:60px auto 0;text-align:center;font-size:12px;color
       else{render(shops);setStatus(shops.length+' barbershop'+(shops.length>1?'s':'')+' found, nearest first. ',gmaps(lat,lon),'See more on Google Maps');}
     }catch(e){setStatus('Couldn’t load the shop list right now. ',gmaps(lat,lon),'Open Google Maps instead');}
     busy=false;ring.classList.remove('busy');
+    
   });
 })();
 </script>
