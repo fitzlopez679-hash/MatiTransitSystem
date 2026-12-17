@@ -16,7 +16,7 @@ db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
 const ensureColumn = (table, column, definition) => {
   if (!db.prepare(`PRAGMA table_info(${table})`).all().some(x => x.name === column))
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
-};
+}; 
 ensureColumn('transportassoc', 'service_areas', "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn('driver', 'driver_available', 'INTEGER NOT NULL DEFAULT 0 CHECK (driver_available IN (0, 1))');
 ensureColumn('driver', 'driver_profile_photo', 'TEXT');
