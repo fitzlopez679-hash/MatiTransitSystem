@@ -136,6 +136,7 @@ footer{max-width:900px;margin:60px auto 0;text-align:center;font-size:12px;color
   }
   function getPos(){return new Promise(function(ok,no){navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:12000,maximumAge:60000});});}
 
+  
   function render(shops){
     list.innerHTML='';layer.clearLayers();markers={};
     if(me)me.addTo(layer);
