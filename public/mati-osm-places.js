@@ -604,4 +604,3 @@ window.MATI_OSM_PLACES = {
     }
   ]
 };
-
