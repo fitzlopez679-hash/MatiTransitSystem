@@ -4,6 +4,7 @@
 
 PRAGMA foreign_keys = ON;
 
+
 -- ========== USER (base account) ==========
 CREATE TABLE IF NOT EXISTS user (
   user_id         INTEGER PRIMARY KEY AUTOINCREMENT,
