@@ -229,4 +229,3 @@ CREATE INDEX IF NOT EXISTS ix_trip_departure  ON trip(departure_time);
 CREATE INDEX IF NOT EXISTS ix_booking_commuter ON booking(booking_commuter_id);
 CREATE INDEX IF NOT EXISTS ix_booking_trip    ON booking(booking_trip_id);
 CREATE INDEX IF NOT EXISTS ix_complaint_status ON complaint(complaint_status);
- 
