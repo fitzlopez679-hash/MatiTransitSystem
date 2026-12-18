@@ -73,6 +73,5 @@ try {
   db.close();
   throw error;
 }
-
 db.close();
 console.log(JSON.stringify({ created: created.length, credentials: created }, null, 2));
