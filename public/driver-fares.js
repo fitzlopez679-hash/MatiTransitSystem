@@ -141,5 +141,6 @@ const DRIVER_FARE_MATRIX = [
   }
 ];
 
+
 if (typeof window !== 'undefined') window.DRIVER_FARE_MATRIX = DRIVER_FARE_MATRIX;
 if (typeof module !== 'undefined' && module.exports) module.exports = { DRIVER_FARE_MATRIX };
