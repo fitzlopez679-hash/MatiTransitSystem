@@ -477,10 +477,23 @@ async function nearbyPlaces(p) {
 }
 const dist = d => d < 950 ? Math.max(10, Math.round(d / 10) * 10) + ' m' : (d / 1000).toFixed(1) + ' km';
 const walk = d => Math.max(1, Math.round(d / 80));
-const nearAsk = (t, s) => `<div class="card nearcta"><div class="stop">${ic('locate')} ${t}</div><div class="nearhint">${s}</div></div>`;
-const nearRow = x => `<div class="land"><span class="lb">${ic(x.icon)}</span><div class="m"><b>${esc(x.name)}</b><small>${esc(x.label)}${x.d <= 1500 ? ' · ' + walk(x.d) + ' min walk' : ''}</small></div><em>${dist(x.d)}</em></div>`;
+const nearAsk = (t, s) => `<div class="card nearcta">
+                           <div class="stop">${ic('locate')} ${t}</div>
+                           <div class="nearhint">${s}</div>
+                           </div>`;
+const nearRow = x => `<div class="land">
+                     <span class="lb">${ic(x.icon)}</span>
+                     <div class="m">
+                     <b>${esc(x.name)}</b>
+                     <small>${esc(x.label)}${x.d <= 1500 ? ' · ' + walk(x.d) + ' min walk' : ''}</small>
+                     </div>
+                     <em>${dist(x.d)}</em>
+                     </div>`;
 function nearGate() {
-  if (locErr === 'denied') return `<div class="card nearcta"><div class="stop">${ic('no')} Location is blocked</div><div class="nearhint">Allow location for this site in your browser settings, then try again.</div><button class="mini" onclick="locate()">Try again</button></div>`;
+  if (locErr === 'denied') return `<div class="card nearcta">
+                                   <div class="stop">${ic('no')} Location is blocked</div>
+                                   <div class="nearhint">Allow location for this site in your browser settings, then try again.</div><button class="mini" onclick="locate()">Try again</button>
+                                   </div>`;
   if (locErr) return `<div class="card nearcta"><div class="stop">${ic('locate')} Location is off</div><div class="nearhint">${locErr === 'timeout' ? 'Your device took too long to find you.' : 'We could not read your location.'} Retry to pinpoint yourself, or browse landmarks around the city center.</div><button class="mini" onclick="locate()">Turn on location</button></div>`;
   return '';
 }
